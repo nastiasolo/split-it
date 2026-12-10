@@ -1,0 +1,418 @@
+# Split It — Phase 1: Architecture & Implementation Plan
+
+Status: **reviewed, decisions in §10**. Nothing beyond this document has been generated.
+
+---
+
+## 0. Current state of the project
+
+| Item | Finding |
+| --- | --- |
+| Project folder | Empty — no files, no `package.json`, not a git repo |
+| Node / npm / pnpm | Node 22.14, npm 10.9, pnpm installed |
+| Supabase CLI | Not installed (needed for local DB, migrations, RLS tests) |
+| Docker | Unknown — required by `supabase start` for the local stack |
+
+There is nothing to overwrite. Phase 2 will start with `git init` so every phase is a reviewable commit.
+
+---
+
+## 1. Architecture overview
+
+```
+┌──────────────────────────── Browser / installed PWA ────────────────────────────┐
+│ React + TS (Vite)                                                               │
+│  ├─ routes/        pages (Dashboard, Trip/*, Join, Profile, Login)              │
+│  ├─ features/      trips, expenses, balances, members, invitations, auth        │
+│  │    └─ each: api.ts (Supabase calls) · hooks.ts (TanStack Query) · components │
+│  ├─ lib/money/     PURE financial logic (no React, no Supabase) — fully tested  │
+│  ├─ lib/fx/        exchange-rate provider adapter                              │
+│  └─ components/ui/ design-system primitives                                    │
+└───────────────┬──────────────────────────────────────────────┬──────────────────┘
+                │ supabase-js (anon/publishable key + user JWT)│ HTTPS
+                ▼                                              ▼
+┌──────────────── Supabase ────────────────────┐   ┌──── Frankfurter API ────┐
+│ Auth (email OTP)                              │   │ FX rates, no API key    │
+│ Postgres: tables + RLS + SECURITY DEFINER RPCs│   └─────────────────────────┘
+│ Realtime (postgres_changes, RLS-filtered)     │
+│ Edge Functions (only where a secret is needed:│
+│   email-invite delivery later)                │
+└───────────────────────────────────────────────┘
+Static hosting: Vercel (SPA rewrites)
+```
+
+### Key architectural decisions
+
+**1. All writes to money data go through Postgres functions (RPCs), never direct table inserts.**
+The client calls `create_expense(...)`, `update_expense(...)`, `delete_expense(...)`. Each function runs in a single transaction and:
+- checks that the caller is a member of the trip and that the trip is active
+- checks that the payer and every split participant are trip members
+- checks that custom shares add up to the amount
+- **computes the converted amounts itself**, so the client cannot send a fake `base_amount`
+- writes the expense, its splits and the audit-log entry together (all or nothing)
+
+Direct `INSERT/UPDATE/DELETE` privileges on `expenses`, `expense_splits` and `expense_audit_log` are revoked from the `authenticated` role. *Why:* RLS controls **which rows** a user may touch. It cannot check that "these 3 rows across 2 tables are consistent with each other". A function can.
+
+**2. Balances are calculated from database records.**
+A SQL function `get_trip_balances(trip_id)` sums payments and shares from the stored rows. The client only shows the result. Debt simplification runs client-side as a pure TypeScript function on those balances. It is display-only: it suggests transfers and does not store anything, so there is nothing to tamper with.
+
+**3. The same money logic exists in TypeScript and SQL, and tests pin them together.**
+TypeScript is used for live form previews ("each person pays 33.34"). SQL is the authority that gets stored. Shared test vectors (same inputs → same outputs) are run against both, so they cannot drift.
+
+**4. TanStack Query for server state.** This is the one dependency I'd add beyond your list. It handles caching, loading and error states, and re-fetching. Realtime events then simply call `invalidateQueries(['trip', id])`. Writing that by hand would mean a lot of fragile `useEffect` code.
+
+**Dependencies (deliberately small):**
+`react-router`, `@supabase/supabase-js`, `@tanstack/react-query`, `react-hook-form`, `zod`, `@hookform/resolvers`, `tailwindcss` v4 + `@tailwindcss/vite`, `vite-plugin-pwa`, `lucide-react` (icons). Dev dependencies: `vitest`, `@testing-library/react`, `supabase` CLI.
+No money library: integer arithmetic with `BigInt` covers what we need (see §3).
+
+### Folder structure
+
+```
+src/
+  app/            App.tsx, router.tsx, providers (QueryClient, Theme, Auth)
+  routes/         one file per page
+  features/
+    auth/  trips/  members/  invitations/  expenses/  balances/  profile/
+  components/ui/  Button, Card, Input, Select, Sheet, Dialog, Amount, Avatar…
+  components/layout/  AppShell, BottomNav (mobile), SideNav (desktop)
+  lib/
+    money/        currency.ts, convert.ts, split.ts, balances.ts, simplify.ts (+ *.test.ts)
+    fx/           frankfurter.ts, types.ts
+    supabase.ts   typed client
+    errors.ts     maps Postgres/Supabase errors → user-friendly English messages
+  types/database.ts   generated by `supabase gen types`
+supabase/
+  migrations/     numbered SQL files
+  tests/          pgTAP RLS/security tests
+  seed.sql        local-dev data only
+  functions/      edge functions (later)
+```
+
+### Routes
+
+| Path | Page |
+| --- | --- |
+| `/login` | Email → 6-digit code |
+| `/` | Dashboard (active + archived trips) |
+| `/trips/new` | Create trip |
+| `/trips/:tripId` | Overview |
+| `/trips/:tripId/expenses` (`/new`, `/:expenseId`) | Expense list / form / details + history |
+| `/trips/:tripId/balances` | Balances + suggested transfers |
+| `/trips/:tripId/members` | Members + invitations |
+| `/trips/:tripId/settings` | Owner-only settings, archive/restore |
+| `/join/:token` and `/join` (code entry) | Accept invitation |
+| `/profile` | Display name, theme, log out |
+
+---
+
+## 2. Database schema
+
+Conventions: `uuid` primary keys (`gen_random_uuid()`), `timestamptz` timestamps, `updated_at` maintained by trigger.
+**Money is stored as `bigint` minor units** (cents, øre, satang). **Rates are `numeric(20,10)`.** No `float` anywhere.
+
+### `currencies` (reference table, seeded)
+| column | type | notes |
+| --- | --- | --- |
+| code | `char(3)` PK | ISO 4217, `check (code ~ '^[A-Z]{3}$')` |
+| name | text | "Thai Baht" |
+| minor_units | `smallint` | 0 for JPY/KRW/ISK, 2 for most, 3 for KWD/BHD… |
+
+It contains only fiat currencies that Frankfurter supports. All other currency columns are FKs to this table. *Why a table instead of hardcoding:* the database itself can then reject `"XYZ"` and knows how many decimals each currency has.
+
+### `profiles`
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid PK | FK → `auth.users(id)` on delete cascade |
+| email | text | copied from auth by trigger |
+| display_name | text not null | `check (char_length(trim(display_name)) between 1 and 50)` |
+| avatar_url | text null | |
+| created_at, updated_at | timestamptz | |
+
+A trigger on `auth.users` insert creates the profile. The default display name is the part of the email before `@`.
+
+### `trips`
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid PK | |
+| name | text not null | 1–80 chars |
+| destination | text null | ≤ 80 chars |
+| start_date, end_date | date | `check (end_date >= start_date)` |
+| base_currency | char(3) | FK → currencies |
+| status | text | `check (status in ('active','archived'))`, default `active` |
+| created_by | uuid | FK → profiles, `on delete restrict` |
+| created_at, updated_at | timestamptz | |
+
+An `after insert` trigger adds the creator to `trip_members` as `owner` in the same transaction.
+
+### `trip_members`
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid PK | |
+| trip_id | uuid | FK → trips `on delete cascade` |
+| user_id | uuid | FK → profiles `on delete restrict` |
+| role | text | `check (role in ('owner','member'))` |
+| joined_at | timestamptz | |
+
+- `unique (trip_id, user_id)` prevents duplicate memberships.
+- Partial unique index `on (trip_id) where role = 'owner'` allows exactly one owner per trip.
+- Index on `(user_id)` speeds up "my trips".
+
+### `trip_invitations`
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid PK | |
+| trip_id | uuid | FK → trips cascade |
+| kind | text | `check (kind in ('link','code','email'))` |
+| token_hash | `bytea` unique | SHA-256 of the secret; **the secret itself is never stored** |
+| invited_email | citext null | required when `kind='email'` (check) |
+| created_by | uuid | FK → profiles |
+| expires_at | timestamptz | |
+| revoked_at | timestamptz null | owner can revoke |
+| used_at, used_by | null | set for single-use (email) invites |
+| created_at | timestamptz | |
+
+*Change from your draft:* I added `kind` and `revoked_at`, plus `used_by` for single-use invites. A link or code is multi-use, because you share one link with a group chat, until it expires or is revoked. An email invite is single-use and can only be redeemed by the user with that email.
+
+### `expenses`
+| column | type | notes |
+| --- | --- | --- |
+| id | uuid PK | |
+| trip_id | uuid | FK → trips cascade |
+| paid_by | uuid | **composite FK `(trip_id, paid_by)` → `trip_members(trip_id, user_id)`** |
+| amount_minor | bigint | `check (amount_minor > 0)` |
+| currency | char(3) | FK → currencies |
+| exchange_rate | numeric(20,10) | `check (> 0)`; base units per 1 unit of `currency`; `= 1` when same currency |
+| rate_source | text | `check in ('auto','manual','same')` |
+| rate_date | date null | the date the provider actually returned |
+| base_currency | char(3) | snapshot of the trip's base currency at write time |
+| base_amount_minor | bigint | computed by the RPC, never by the client |
+| split_method | text | `check in ('equal','custom')` |
+| category | text null | `check in ('accommodation','food_drinks','transport','activities','shopping','other')` |
+| comment | text null | ≤ 500 chars |
+| expense_date | date | |
+| created_by | uuid | FK → profiles |
+| version | int | incremented on every edit (optimistic concurrency) |
+| created_at, updated_at | timestamptz | |
+| deleted_at, deleted_by | null | soft delete |
+
+Indexes: `(trip_id, expense_date desc) where deleted_at is null`, plus `(trip_id, paid_by)`.
+
+*Why the composite FK:* the database itself guarantees that the payer belongs to this trip. The check does not rely only on application code.
+*Why `version`:* if two friends edit the same expense at the same time, the second save is rejected ("This expense was changed by someone else — reload"). Otherwise one person's edit would silently overwrite the other's.
+
+### `expense_splits`
+| column | type | notes |
+| --- | --- | --- |
+| expense_id | uuid | composite FK `(expense_id, trip_id)` → `expenses(id, trip_id)` cascade |
+| trip_id | uuid | denormalised so the next FK can work |
+| user_id | uuid | **composite FK `(trip_id, user_id)` → `trip_members`** |
+| share_minor | bigint | in original currency, `check (>= 0)` |
+| base_share_minor | bigint | in base currency, `check (>= 0)` |
+
+Primary key: `(expense_id, user_id)`, which also prevents the same person appearing twice in one split.
+*This is how "users cannot add non-members to splits" is enforced: by a foreign key, not just a validation rule.*
+Invariants checked in the RPC: `sum(share_minor) = amount_minor` and `sum(base_share_minor) = base_amount_minor`.
+
+### `expense_audit_log`
+| column | type | notes |
+| --- | --- | --- |
+| id | bigint identity PK | |
+| expense_id | uuid | **no FK** (the log must survive anything) |
+| trip_id | uuid | FK → trips cascade (log dies with the trip) |
+| changed_by | uuid | |
+| action | text | `check in ('create','update','delete')` |
+| old_values, new_values | jsonb | full snapshot of expense + splits |
+| created_at | timestamptz | |
+
+Members can read the log (RLS `select` only). No role can update or delete it: privileges are revoked and there are no policies. Only the expense RPCs write to it.
+
+### Removing members
+An owner can remove a member **only if that member does not appear in any non-deleted expense** (as payer or in a split). The FKs enforce this anyway (`on delete restrict`). Otherwise their debts would vanish from the balances.
+
+---
+
+## 3. Financial calculation logic
+
+### 3.1 Representation
+- An amount is an **integer in minor units** plus a currency: 1,500.00 DKK → `150000` + `DKK`; 15,000 THB → `1500000`; 300 JPY → `300` (0 decimals).
+- The number of decimals comes from `currencies.minor_units`.
+- In TypeScript, all arithmetic uses `BigInt`. Floats are used only for parsing user input (parsed as a string → integer) and for display (`Intl.NumberFormat('en', { style: 'currency' })`).
+
+### 3.2 Conversion
+`rate` = how many base-currency units one original unit buys (THB→DKK ≈ 0.19).
+
+```
+base_minor = round_half_up( amount_minor × rate × 10^(base_decimals − original_decimals) )
+```
+Example: 15,000.00 THB at 0.1923 → 1500000 × 0.1923 = 288450 øre → **2,884.50 DKK**.
+In TypeScript, the rate string `"0.1923000000"` becomes the integer `1923000000` with scale 10^10. All maths is then integer maths with one rounding step at the end. Postgres `numeric` does the same calculation exactly.
+
+### 3.3 Splitting: the largest-remainder method
+**Problem:** 100.00 DKK split 3 ways = 33.333… Rounding each share gives 33.33 × 3 = 99.99, so one øre disappears.
+**Rule:**
+1. Give everyone `floor(total / n)`.
+2. Give the leftover minor units (`total mod n`), one each, to participants in a **deterministic order**. That order is the order of user ids, so the result never depends on UI ordering.
+
+→ 100.00 / 3 = 33.34, 33.33, 33.33. The total is always exactly preserved.
+
+**Base-currency shares.** Converting each share separately would cause rounding drift. Instead:
+1. Convert the **total** once → `base_amount_minor`.
+2. Distribute `base_amount_minor` across participants **in proportion to their original shares**, using the same largest-remainder rule.
+
+So `sum(base shares) = base_amount` always holds, and therefore all balances in a trip add up to exactly 0.
+
+**Custom split:** shares are entered in the **original currency**. They must be ≥ 0 and add up to exactly `amount_minor`. Comparing integers means "within currency precision" is automatic. At least one share must be > 0. Zero-amount expenses are rejected.
+
+### 3.4 Balances
+For each member, in base currency:
+```
+paid  = Σ base_amount_minor      of expenses they paid
+owed  = Σ base_share_minor       of their splits
+net   = paid − owed      (> 0 receives, < 0 owes)
+```
+Your example: Anna 1200−500 = **+700**, Peter 300−500 = **+200**, Maria 0−500 = **−900**. Σ = 0 ✔.
+Soft-deleted expenses are excluded.
+
+### 3.5 Debt simplification
+An honest caveat: finding the *absolute* minimum number of transfers is NP-hard. It reduces to a subset-sum problem. The standard practical algorithm, which I propose, is **greedy matching**:
+1. Split members into creditors (net > 0) and debtors (net < 0).
+2. Repeatedly match the largest debtor with the largest creditor. Transfer `min(|debt|, credit)` and reduce both.
+3. Stop when everyone is at 0.
+
+Guarantees: at most **n − 1 transfers** for n people with non-zero balances. Totals are always preserved. The algorithm is deterministic, with ties broken by user id. Nobody both pays and receives. For a group of friends (< 15 people) this is in practice optimal or one transfer away from it. Because everything is in integers, it ends exactly at zero with no "0.01 left over" problems.
+
+### 3.6 Exchange rates: Frankfurter (verified)
+I checked the provider's current documentation:
+- **No API key**, free, commercial use allowed, no daily or monthly quota (abuse rate limiting only).
+- **Historical rates by date** (`/v2/rate/thb/dkk?date=2027-01-15`). History reaches back decades for major currencies.
+- **~160 fiat currencies**, including THB, DKK, EUR, plus most travel currencies.
+- Weekends and holidays: it returns the latest rate within 14 days and **reports the actual date used**. We store that date as `rate_date`.
+- Data is a blend of ~112 central banks. It is fine for splitting travel costs, but it is **not an official accounting rate** (their own docs say so).
+- No SLA. If the request fails, the form falls back to manual rate entry.
+
+**Do we need an Edge Function for it?** No secret is involved. The user can also always override the rate manually, so the server cannot "verify" the rate anyway. The rate is user input, validated as `> 0` with sensible bounds. Recommendation: **call Frankfurter directly from the browser** through a small adapter `lib/fx/`. Switching to a provider that needs a key would then only require an Edge Function behind the same interface. Future dates (pre-booking) use today's rate.
+
+### 3.7 Changing the base currency (ambiguity, needs your decision)
+Each expense snapshots its converted amount. If the base currency changes from DKK to EUR, every historical `base_amount` would have to be re-converted, and that contradicts "do not recalculate historical expenses".
+- **Option A (recommended):** the owner can change the base currency **only while the trip has no expenses**. This is simple, safe and has no ambiguity.
+- Option B: allow it, and re-convert all expenses in one transaction using each expense's date rate (audited). This is more complex and changes numbers people have already seen.
+
+---
+
+## 4. Security model
+
+### 4.1 Row Level Security (all tables have RLS enabled)
+
+Helper functions are `SECURITY DEFINER`, `STABLE`, with `search_path` pinned. They avoid the classic "RLS policy on trip_members queries trip_members → infinite recursion" bug:
+`is_trip_member(trip_id)`, `is_trip_owner(trip_id)`, `is_trip_active(trip_id)`.
+
+| Table | SELECT | INSERT / UPDATE / DELETE |
+| --- | --- | --- |
+| currencies | any authenticated | none |
+| profiles | self + people who share a trip with you | UPDATE self only (`display_name`, `avatar_url`) |
+| trips | members | INSERT: authenticated, `created_by = auth.uid()`; UPDATE: owner, via RPC for status/base currency; DELETE: none in v1 |
+| trip_members | members of the same trip | via RPCs only (`accept_invitation`, `remove_member`, `leave_trip`) |
+| trip_invitations | owner of the trip | via RPCs only (`create_invitation`, `revoke_invitation`) |
+| expenses / expense_splits | members (`deleted_at is null` for lists) | **RPCs only**: direct privileges revoked |
+| expense_audit_log | members | **none, ever** |
+
+Each RPC re-checks `auth.uid()`, membership, owner role where needed, and `trip.status = 'active'`. As a second line of defense, a trigger on `expenses`/`expense_splits` rejects any write to an archived trip.
+
+### 4.2 Invitations
+- `create_invitation(trip_id, kind, email?)` generates 32 random bytes (`gen_random_bytes`) for links, or a 8-character code from an unambiguous alphabet (no 0/O/1/I). It stores `sha256(secret)` and **returns the secret once**. A database leak therefore reveals no usable tokens.
+- Link: `https://<app>/join/<token>`. Code: typed in on `/join`.
+- `accept_invitation(secret)` hashes the input and looks it up. It then checks expiry, revocation, `trip.status = 'active'`, and for email invites that `auth.jwt()->>'email'` matches and the invite is unused. It inserts the member with `on conflict do nothing`, so duplicates are impossible.
+- Expiry defaults: link 14 days, **code 3 days**, email 14 days. A code has less entropy (~40 bits), so it lives shorter. Postgres functions have no built-in rate limiting. 40 bits with a short expiry is acceptable for this risk level, and it is noted as a hardening item for public release.
+- Error messages are deliberately generic: "This invitation is invalid or has expired". They do not reveal whether a trip exists.
+- **Email delivery:** v1 creates the invitation, then shows the link to copy and share. When the invited person logs in with that email, the app shows them the pending invitation. Actually *sending* the email needs a provider (Resend, Postmark…) behind an Edge Function holding the API key. I'll document the setup but not invent credentials.
+
+### 4.3 Authentication: **email OTP code, not magic link** (recommended)
+An important PWA detail: on iPhone, tapping a magic link in Mail opens **Safari, not the installed app**. The installed app and Safari don't share storage, so the user ends up logged in in the wrong place. A 6-digit code typed into the app works everywhere.
+Supabase's `signInWithOtp` sends either; we change the email template to show `{{ .Token }}`. New users are created automatically on first login, so "register" and "log in" are the same flow.
+
+### 4.4 Risk list
+| Risk | Mitigation |
+| --- | --- |
+| Reading another trip's data by guessing IDs | RLS on every table; pgTAP tests with 2 users in 2 trips |
+| Faking balances / converted amounts | Server computes all derived values; direct writes revoked |
+| Adding non-members to splits | Composite FKs + RPC validation |
+| Writing to archived trips | RPC check + trigger |
+| Tampering with audit history | No write privileges or policies; written only inside RPCs |
+| Invitation token theft from DB | Only hashes stored; expiry; revocation |
+| `SECURITY DEFINER` functions abused | `set search_path = ''`, fully-qualified names, explicit `auth.uid()` checks, `revoke execute from public` then grant to `authenticated` only |
+| Service role key leak | Never in the frontend or `VITE_*` vars; only in Edge Function secrets |
+| XSS via comments/names | React escapes by default; no `dangerouslySetInnerHTML`; length limits |
+| Supabase default email sender (very low hourly limit) | Configure custom SMTP before real use (setup documented) |
+| Private data cached on shared devices | Service worker caches only the app shell, **never API responses** |
+| Lost updates from concurrent edits | `version` column check in `update_expense` |
+
+---
+
+## 5. Environment variables
+
+| Variable | Where | Secret? |
+| --- | --- | --- |
+| `VITE_SUPABASE_URL` | `.env.local`, Vercel | No (public by design) |
+| `VITE_SUPABASE_ANON_KEY` (publishable key) | `.env.local`, Vercel | No. It is safe *only because* RLS is on |
+| `VITE_APP_URL` | `.env.local`, Vercel | No. Used to build invitation links |
+| `SUPABASE_SERVICE_ROLE_KEY` | Edge Function secrets only (auto-injected) | **Yes, never in the frontend** |
+| `RESEND_API_KEY` (optional, later) | Edge Function secrets | Yes |
+
+`.env.example` is committed, `.env.local` is git-ignored.
+
+---
+
+## 6. UX & design notes
+- Mobile: bottom tab bar inside a trip (Overview · Expenses · Balances · Members) and a floating "Add expense" button. Desktop: side navigation, content max-width ~960px.
+- Style: neutral surfaces, one confident accent colour, large tabular-number amounts (`font-variant-numeric: tabular-nums`), green for receive and red/coral for owe, always paired with a **+/− sign and text** ("owes", "gets back") so colour is never the only signal.
+- Travel touch: destination-tinted trip cards with a generated gradient from the trip id and a subtle flag/emoji, plus date ranges like "12–19 Mar 2027".
+- Theme: Tailwind v4 class-based dark mode. The choice (`light|dark|system`) lives in `localStorage`. A tiny inline script in `index.html` applies it before first paint, so there is no white flash.
+- English only, formatted with `Intl` using the `en` locale. Should dates be `en-GB` (12 Mar 2027) or `en-US` (Mar 12, 2027)? I suggest **en-GB**, which reads naturally in Europe.
+
+## 7. PWA scope (honest)
+- `vite-plugin-pwa` (generateSW): manifest, icons, standalone display, app-shell precache, and an **offline page** ("You're offline. Your trips will load when you reconnect.").
+- **No offline expense creation or sync** in v1. The add-expense button is disabled while offline.
+- Realtime: one channel per open trip, subscribed to `postgres_changes` on `expenses`, `expense_splits` and `trip_members` filtered by `trip_id`. Supabase applies RLS to realtime events. On each event the client invalidates the related queries. Those tables must be added to the `supabase_realtime` publication in a migration.
+
+---
+
+## 8. Testing strategy
+
+| Layer | Tool | Covers your requirements # |
+| --- | --- | --- |
+| Pure money logic (`lib/money`) | Vitest | 1–9, plus rounding, zero/negative/invalid, JPY (0 dp), KWD (3 dp), large amounts |
+| DB functions & RLS | **pgTAP** via `supabase test db` (local Docker) | 10–14: edit/delete + audit, archived restrictions, unauthorized RPC calls, cross-trip isolation, direct-write rejection, invitation abuse |
+| Consistency | the same JSON test vectors run by Vitest **and** pgTAP | TS and SQL rounding produce identical results |
+| Components (light) | Vitest + Testing Library | split form validation messages |
+
+Every phase ends with `tsc --noEmit`, `vitest run` and, from Phase 4, `supabase test db`. The results are reported to you as they are, including failures.
+
+---
+
+## 9. Implementation plan (phases)
+
+| Phase | Deliverable | You verify |
+| --- | --- | --- |
+| **2 Setup** | git, Vite+React+TS strict, Tailwind v4, router, Supabase client, env files, folder structure, ESLint, Vitest, UI primitives | `pnpm dev` runs, `pnpm test` green |
+| **3 UI foundation** | App shell, nav, dashboard, trip screens, themes; mock data behind a `features/*/api.ts` boundary so it can be swapped out later | Click-through on phone & desktop |
+| *3b Money core* (moved earlier) | `lib/money` + full Vitest suite (tests 1–9). Pure logic, so it doesn't need the DB | Read the tests |
+| **4 DB & Auth** | Migrations, RLS, helper fns, OTP login, profile; pgTAP security tests | Log in with your email; tests green |
+| **5 Trips** | Create/edit/archive/restore, invitations (link, code, email-record), join flow | Invite a second account |
+| **6 Expenses** | RPCs, form with equal/custom split, FX lookup + manual override, edit/delete, audit history view | Add mixed-currency expenses |
+| **7 Balances** | `get_trip_balances`, balances page, simplified transfers, SQL↔TS vector tests | Compare with hand calculation |
+| **8 Realtime & PWA** | Live updates, manifest, icons, offline page | Install on iPhone/Android |
+| **9 Deploy** | Vercel config, Supabase production setup guide (auth URLs, SMTP, OTP template), security checklist | Production smoke test |
+
+I moved the money logic earlier (3b) because it is the core of the app, it is pure, and it is easiest to get right in isolation.
+
+---
+
+## 10. Decisions (agreed 2026-12-10)
+
+1. **Base currency:** Option A. It can be changed only while the trip has no expenses.
+2. **Login:** a single email that contains **both** a 6-digit code (the main path, works inside the installed PWA) and a magic link (fallback). The same `signInWithOtp` call supports both; only the email template changes.
+3. **Local Supabase:** Docker is not installed yet. Decide before Phase 4: install Docker Desktop (recommended) or use a hosted dev project.
+4. **Package manager:** npm.
+5. **Date format:** en-GB (`12 Mar 2027`).
+6. **Member visibility:** co-members see **display names only**. Email is visible only to its owner (and to the trip owner for pending email invites they created).
+7. **Supabase project:** none yet. A step-by-step setup guide will be given in Phase 4.

@@ -1,0 +1,81 @@
+@import 'tailwindcss';
+
+/* Dark mode is driven by a `.dark` class on <html> (set by the theme provider),
+   not only by the OS setting, so users can override it. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Components use semantic names (bg-surface, text-muted,
+ * text-positive…) instead of raw colours, so light/dark is handled in one place.
+ */
+:root {
+  color-scheme: light;
+  --bg: oklch(0.975 0.006 250);
+  --surface: oklch(1 0 0);
+  --surface-2: oklch(0.955 0.008 250);
+  --border: oklch(0.9 0.01 250);
+  --text: oklch(0.22 0.02 260);
+  --muted: oklch(0.52 0.02 260);
+  --accent: oklch(0.53 0.19 262);
+  --accent-fg: oklch(0.99 0 0);
+  --accent-soft: oklch(0.94 0.04 262);
+  --sunset: oklch(0.74 0.15 45);
+  --positive: oklch(0.56 0.14 155);
+  --negative: oklch(0.58 0.2 25);
+}
+
+.dark {
+  color-scheme: dark;
+  --bg: oklch(0.17 0.015 260);
+  --surface: oklch(0.215 0.018 260);
+  --surface-2: oklch(0.26 0.02 260);
+  --border: oklch(0.31 0.02 260);
+  --text: oklch(0.96 0.005 250);
+  --muted: oklch(0.7 0.015 255);
+  --accent: oklch(0.68 0.16 262);
+  --accent-fg: oklch(0.15 0.02 262);
+  --accent-soft: oklch(0.3 0.07 262);
+  --sunset: oklch(0.78 0.14 50);
+  --positive: oklch(0.75 0.15 155);
+  --negative: oklch(0.72 0.17 25);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-sunset: var(--sunset);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-bg text-text font-sans antialiased;
+    min-height: 100dvh;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}

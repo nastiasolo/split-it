@@ -1,0 +1,67 @@
+/**
+ * Centralised error handling.
+ * Everything that reaches the UI is turned into an AppError with a `kind`,
+ * so components can show one consistent, user-friendly English message.
+ */
+export type AppErrorKind =
+  | 'network'
+  | 'unauthenticated'
+  | 'forbidden'
+  | 'not_found'
+  | 'validation'
+  | 'conflict'
+  | 'config'
+  | 'unknown'
+
+export class AppError extends Error {
+  readonly kind: AppErrorKind
+
+  constructor(kind: AppErrorKind, message: string, options?: { cause?: unknown }) {
+    super(message, options)
+    this.name = 'AppError'
+    this.kind = kind
+  }
+}
+
+const DEFAULT_MESSAGES: Record<AppErrorKind, string> = {
+  network: 'You appear to be offline. Check your connection and try again.',
+  unauthenticated: 'Your session has expired. Please log in again.',
+  forbidden: "You don't have permission to do that.",
+  not_found: "We couldn't find what you were looking for.",
+  validation: 'Some of the information entered is invalid.',
+  conflict: 'This was changed by someone else. Reload and try again.',
+  config: 'The app is not configured correctly.',
+  unknown: 'Something went wrong. Please try again.',
+}
+
+/** Postgres / PostgREST error codes we map to friendly kinds. Extended in Phase 4+. */
+const PG_CODE_KINDS: Record<string, AppErrorKind> = {
+  '42501': 'forbidden', // insufficient_privilege (incl. RLS violations)
+  PGRST301: 'unauthenticated', // JWT expired/invalid
+  PGRST116: 'not_found', // .single() returned no rows
+  '23505': 'conflict', // unique_violation
+  '23514': 'validation', // check_violation
+  '22023': 'validation', // invalid_parameter_value (raised by our RPCs)
+}
+
+function hasCode(e: unknown): e is { code: string; message?: string } {
+  return typeof e === 'object' && e !== null && typeof (e as { code?: unknown }).code === 'string'
+}
+
+/** Normalises any thrown value into an AppError. */
+export function toAppError(error: unknown): AppError {
+  if (error instanceof AppError) return error
+  if (error instanceof TypeError && /fetch|network/i.test(error.message)) {
+    return new AppError('network', DEFAULT_MESSAGES.network, { cause: error })
+  }
+  if (hasCode(error)) {
+    const kind = PG_CODE_KINDS[error.code] ?? 'unknown'
+    return new AppError(kind, DEFAULT_MESSAGES[kind], { cause: error })
+  }
+  return new AppError('unknown', DEFAULT_MESSAGES.unknown, { cause: error })
+}
+
+/** The message to show the user for any error. */
+export function getErrorMessage(error: unknown): string {
+  return toAppError(error).message
+}
