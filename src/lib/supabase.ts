@@ -1,16 +1,18 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '@/types/database'
 import { env } from './env'
 import { AppError } from './errors'
 
-// TODO(Phase 4): pass the generated `Database` type as the generic
-// (`supabase gen types typescript`) so every query is fully typed.
-let client: SupabaseClient | null = null
+export type TypedSupabaseClient = SupabaseClient<Database>
+
+let client: TypedSupabaseClient | null = null
 
 /**
  * Returns the single shared Supabase client, created lazily.
- * Uses the public anon key only: all data protection comes from RLS in the database.
+ * Uses the public anon/publishable key only: all data protection comes from RLS in the database.
+ * Types come from `npm run db:types`, so queries are checked against the real schema.
  */
-export function getSupabase(): SupabaseClient {
+export function getSupabase(): TypedSupabaseClient {
   if (client) return client
   if (!env.supabaseUrl || !env.supabaseAnonKey) {
     throw new AppError(
@@ -18,12 +20,12 @@ export function getSupabase(): SupabaseClient {
       'Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env.local.',
     )
   }
-  client = createClient(env.supabaseUrl, env.supabaseAnonKey, {
+  client = createClient<Database>(env.supabaseUrl, env.supabaseAnonKey, {
     auth: {
       persistSession: true,
       autoRefreshToken: true,
-      detectSessionInUrl: true,
-      flowType: 'pkce',
+      // We handle email links ourselves on /auth/confirm (token_hash flow).
+      detectSessionInUrl: false,
     },
   })
   return client

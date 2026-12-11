@@ -1,7 +1,11 @@
-import { MOCK_CURRENT_USER } from '@/mocks/data'
+import { useProfile } from '@/features/profile/hooks'
 import type { CurrentUser } from '@/types/domain'
+import { useSignedInUser } from './useAuth'
 
-/** TODO(Phase 4): read the signed-in user from Supabase Auth + profiles. */
+/** The signed-in user with their display name. Falls back to the email prefix while loading. */
 export function useCurrentUser(): CurrentUser {
-  return MOCK_CURRENT_USER
+  const user = useSignedInUser()
+  const { data } = useProfile(user.id)
+  const fallback = user.email?.split('@')[0] ?? 'Traveller'
+  return { id: user.id, displayName: data?.displayName ?? fallback }
 }

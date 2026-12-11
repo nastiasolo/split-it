@@ -1,22 +1,14 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen, within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { createMemoryRouter, RouterProvider } from 'react-router'
-import { describe, expect, it } from 'vitest'
-import { routes } from './router'
-import { ThemeProvider } from './theme/ThemeProvider'
+import { describe, expect, it, vi } from 'vitest'
+import { renderApp, signedOut } from '@/test/render'
 
-function renderAt(path: string) {
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(
-    <ThemeProvider>
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-        <RouterProvider router={router} />
-      </QueryClientProvider>
-    </ThemeProvider>,
-  )
-  return router
-}
+vi.mock('@/features/profile/api', () => ({
+  fetchProfile: vi.fn(async (id: string) => ({ id, displayName: 'Anna Larsen' })),
+  updateDisplayName: vi.fn(async () => undefined),
+}))
+
+const renderAt = (path: string) => renderApp(path).router
 
 const plain = (s: string | null) => (s ?? '').replace(/[\u00a0\u2009\u202f]/g, ' ')
 
@@ -66,15 +58,35 @@ describe('app screens (mock data)', () => {
     expect(await screen.findByText("This trip doesn't exist or you don't have access to it.")).toBeInTheDocument()
   })
 
-  it('shows a not-found page for unknown URLs', () => {
+  it('shows a not-found page for unknown URLs', async () => {
     renderAt('/nope')
-    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument()
   })
 
   it('switches theme from the profile page and persists it', async () => {
     renderAt('/profile')
-    await userEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+    await userEvent.click(await screen.findByRole('radio', { name: 'Dark' }))
     expect(document.documentElement.classList.contains('dark')).toBe(true)
     expect(localStorage.getItem('split-it:theme')).toBe('dark')
+  })
+})
+
+describe('route protection', () => {
+  it('sends signed-out visitors to login, remembering where they were going', async () => {
+    const { router } = renderApp('/trips/t-thailand/balances?x=1', signedOut)
+    expect(await screen.findByRole('heading', { name: 'Log in or sign up' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+    expect(router.state.location.search).toBe(`?next=${encodeURIComponent('/trips/t-thailand/balances?x=1')}`)
+  })
+
+  it('signed-in users visiting /login go to the requested page', async () => {
+    const { router } = renderApp('/login?next=%2Fprofile')
+    await screen.findByRole('heading', { name: 'Anna Larsen' })
+    expect(router.state.location.pathname).toBe('/profile')
+  })
+
+  it('the header greets the real signed-in user', async () => {
+    renderApp('/')
+    expect(await screen.findByText('Hi, Anna 👋')).toBeInTheDocument()
   })
 })

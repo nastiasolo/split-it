@@ -7,8 +7,9 @@ Architecture and decisions: [docs/PHASE-1-PLAN.md](docs/PHASE-1-PLAN.md).
 
 ```bash
 npm install
-cp .env.example .env.local   # Supabase values are only needed from Phase 4
-npm run dev                  # http://localhost:5173
+npx supabase start           # local database + auth (needs Docker Desktop)
+cp .env.example .env.local   # then fill in the local values (see docs/SUPABASE.md)
+npm run dev                  # http://localhost:5173 — login codes arrive in Mailpit: http://127.0.0.1:54324
 ```
 
 ## Scripts
@@ -22,6 +23,9 @@ npm run dev                  # http://localhost:5173
 | `npm run test:watch` | Re-run tests on file changes |
 | `npm run check` | Typecheck + lint + tests — run before every commit |
 | `npm run build` | Production build into `dist/` |
+| `npm run db:reset` | Rebuild the local database from migrations |
+| `npm run db:test` | Database security tests (pgTAP) |
+| `npm run db:types` | Regenerate database TypeScript types |
 
 ## Project structure
 
@@ -35,5 +39,7 @@ src/
     layout/      App shell and trip tab navigation
   lib/           Framework-free helpers: env, Supabase client, errors, formatting
   test/          Test setup
-docs/            Planning and setup documentation
+docs/            Planning and setup documentation (Supabase: docs/SUPABASE.md)
+supabase/        Migrations, database tests, email templates, local config
+scripts/         Code generators (currency list)
 ```

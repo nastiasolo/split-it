@@ -4,7 +4,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { Card } from '@/components/ui/Card'
 import { SectionHeader } from '@/components/ui/SectionHeader'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { useCurrentUser } from '@/features/auth/useCurrentUser'
+import { useMockViewer } from '@/features/trips/useMockViewer'
 import { useTripFromRoute } from '@/features/trips/useTripParam'
 
 function InviteOption({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
@@ -24,7 +24,7 @@ function InviteOption({ icon: Icon, label }: { icon: LucideIcon; label: string }
 }
 
 export function MembersPage() {
-  const user = useCurrentUser()
+  const user = useMockViewer()
   const { data } = useTripFromRoute()
 
   if (!data) return <Skeleton className="h-96 rounded-card" />

@@ -1,0 +1,85 @@
+-- Test helpers, included by each test file with \ir. Created inside the test's
+-- transaction, so they disappear on rollback (never exist in a real database).
+create extension if not exists pgtap with schema extensions;
+
+create schema if not exists tests;
+
+-- Creates a confirmed auth user (the profile is created by the real sign-up trigger).
+create or replace function tests.create_user(p_email text, p_id uuid default gen_random_uuid()) returns uuid
+language plpgsql security definer set search_path = '' as $$
+declare
+  new_id uuid := p_id;
+begin
+  insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+  values (new_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', p_email, now(),
+          '{"provider":"email","providers":["email"]}', '{}', now(), now());
+  return new_id;
+end;
+$$;
+
+-- Act as a signed-in user: same role and JWT claims as a real API request.
+create or replace function tests.authenticate_as(p_user_id uuid) returns void
+language plpgsql as $$
+begin
+  perform set_config('role', 'authenticated', true);
+  perform set_config('request.jwt.claims', json_build_object('sub', p_user_id, 'role', 'authenticated')::text, true);
+end;
+$$;
+
+-- Act as a visitor who is not signed in.
+create or replace function tests.authenticate_as_anon() returns void
+language plpgsql as $$
+begin
+  perform set_config('role', 'anon', true);
+  perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+end;
+$$;
+
+-- Back to the superuser (for test setup).
+create or replace function tests.clear_authentication() returns void
+language plpgsql as $$
+begin
+  perform set_config('role', 'postgres', true);
+  perform set_config('request.jwt.claims', '', true);
+end;
+$$;
+
+grant usage on schema tests to anon, authenticated;
+grant execute on all functions in schema tests to anon, authenticated;
+
+-- Shared fixture: Alice owns Trip A (Bob is a member); Carol owns Trip C; Dave has no trips.
+-- Ids are fixed so tests can refer to them directly.
+create or replace function tests.seed_two_trips() returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform tests.create_user('alice@example.com', '00000000-0000-0000-0000-00000000000a');
+  perform tests.create_user('bob@example.com',   '00000000-0000-0000-0000-00000000000b');
+  perform tests.create_user('carol@example.com', '00000000-0000-0000-0000-00000000000c');
+  perform tests.create_user('dave@example.com',  '00000000-0000-0000-0000-00000000000d');
+
+  insert into public.trips (id, name, start_date, end_date, base_currency, created_by) values
+    ('aaaaaaaa-0000-0000-0000-000000000001', 'Trip A', '2026-11-01', '2026-11-10', 'DKK', '00000000-0000-0000-0000-00000000000a'),
+    ('cccccccc-0000-0000-0000-000000000001', 'Trip C', '2026-11-01', '2026-11-10', 'DKK', '00000000-0000-0000-0000-00000000000c');
+  insert into public.trip_members (trip_id, user_id, role) values
+    ('aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 'member');
+
+  insert into public.expenses (id, trip_id, paid_by, amount_minor, currency, exchange_rate, rate_source,
+                               base_currency, base_amount_minor, split_method, expense_date, created_by) values
+    ('eeeeeeee-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a',
+     10000, 'DKK', 1, 'same', 'DKK', 10000, 'equal', '2026-11-02', '00000000-0000-0000-0000-00000000000a'),
+    ('eeeeeeee-0000-0000-0000-00000000000c', 'cccccccc-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000c',
+     5000, 'EUR', 7.46, 'auto', 'DKK', 37300, 'equal', '2026-11-02', '00000000-0000-0000-0000-00000000000c');
+  insert into public.expense_splits (expense_id, trip_id, user_id, share_minor, base_share_minor) values
+    ('eeeeeeee-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 5000, 5000),
+    ('eeeeeeee-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000b', 5000, 5000),
+    ('eeeeeeee-0000-0000-0000-00000000000c', 'cccccccc-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000c', 5000, 37300);
+  insert into public.expense_audit_log (expense_id, trip_id, changed_by, action, new_values) values
+    ('eeeeeeee-0000-0000-0000-00000000000a', 'aaaaaaaa-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000a', 'create', '{}'),
+    ('eeeeeeee-0000-0000-0000-00000000000c', 'cccccccc-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000c', 'create', '{}');
+  insert into public.trip_invitations (trip_id, kind, token_hash, created_by, expires_at) values
+    ('aaaaaaaa-0000-0000-0000-000000000001', 'link', extensions.digest('secret-a', 'sha256'),
+     '00000000-0000-0000-0000-00000000000a', now() + interval '1 day');
+end;
+$$;
+
+grant execute on all functions in schema tests to anon, authenticated;

@@ -7,7 +7,7 @@ import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { SectionHeader } from '@/components/ui/SectionHeader'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { useCurrentUser } from '@/features/auth/useCurrentUser'
+import { useMockViewer } from '@/features/trips/useMockViewer'
 import { BalanceRow } from '@/features/balances/BalanceRow'
 import { absMinor, maxAbsNet } from '@/features/balances/utils'
 import { ExpenseRow } from '@/features/expenses/ExpenseRow'
@@ -31,7 +31,7 @@ function QuickAction({ to, label, icon: Icon, fill }: { to: string; label: strin
 }
 
 export function TripOverviewPage() {
-  const user = useCurrentUser()
+  const user = useMockViewer()
   const { data } = useTripFromRoute()
 
   if (!data) {

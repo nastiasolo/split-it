@@ -1,5 +1,7 @@
 import { createBrowserRouter } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
+import { RequireAuth } from '@/features/auth/RequireAuth'
+import { AuthConfirmPage } from '@/routes/AuthConfirmPage'
 import { TripLayout } from '@/components/layout/TripLayout'
 import { BalancesPage } from '@/routes/BalancesPage'
 import { DashboardPage } from '@/routes/DashboardPage'
@@ -16,12 +18,17 @@ import { RouteErrorPage } from '@/routes/RouteErrorPage'
 import { TripOverviewPage } from '@/routes/TripOverviewPage'
 import { TripSettingsPage } from '@/routes/TripSettingsPage'
 
-// Route protection (redirect to /login when signed out) is added in Phase 4.
 export const routes = [
   { path: '/login', element: <LoginPage />, errorElement: <RouteErrorPage /> },
+  { path: '/auth/confirm', element: <AuthConfirmPage />, errorElement: <RouteErrorPage /> },
   {
     path: '/',
-    element: <AppShell />,
+    // Everything below requires a session; signed-out visitors go to /login?next=…
+    element: (
+      <RequireAuth>
+        <AppShell />
+      </RequireAuth>
+    ),
     errorElement: <RouteErrorPage />,
     children: [
       { index: true, element: <DashboardPage /> },
