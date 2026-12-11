@@ -20,7 +20,7 @@ describe('ProfilePage', () => {
     await userEvent.clear(input)
     await userEvent.type(input, '  Anna L.  ')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
-    expect(updateDisplayName).toHaveBeenCalledWith('user-1', 'Anna L.')
+    expect(updateDisplayName).toHaveBeenCalledWith('u-anna', 'Anna L.')
     expect(await screen.findByText('Saved.')).toBeInTheDocument()
   })
 

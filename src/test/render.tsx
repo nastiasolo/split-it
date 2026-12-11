@@ -7,7 +7,8 @@ import { routes } from '@/app/router'
 import { ThemeProvider } from '@/app/theme/ThemeProvider'
 import { AuthContext, type AuthState } from '@/features/auth/auth-context'
 
-export const TEST_USER = { id: 'user-1', email: 'anna@example.com' } as User
+/** Same id as the fixtures' current user (Anna), so "you" labels line up with fixture data. */
+export const TEST_USER = { id: 'u-anna', email: 'anna@example.com' } as User
 
 export const signedIn: AuthState = {
   status: 'signed_in',

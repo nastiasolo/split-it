@@ -9,6 +9,7 @@ import { ErrorState } from '@/components/ui/ErrorState'
 import { SectionHeader } from '@/components/ui/SectionHeader'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useCurrentUser } from '@/features/auth/useCurrentUser'
+import { PendingInvitations } from '@/features/invitations/PendingInvitations'
 import { useTrips } from '@/features/trips/hooks'
 import { TripCard } from '@/features/trips/TripCard'
 import { getTripTiming, todayIso } from '@/lib/dates'
@@ -75,6 +76,7 @@ export function DashboardPage() {
         </div>
       ) : (
         <>
+          <PendingInvitations />
           {ongoing && <OngoingHero summary={ongoing} />}
 
           <section>
@@ -107,6 +109,11 @@ export function DashboardPage() {
                 ))}
               </div>
             )}
+            <p className="mt-4 text-center text-sm text-muted">
+              <Link to="/join" className="font-semibold text-text underline-offset-4 hover:underline">
+                Have an invitation code?
+              </Link>
+            </p>
           </section>
 
           {archived.length > 0 && (

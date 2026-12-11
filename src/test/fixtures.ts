@@ -1,12 +1,14 @@
 /**
- * MOCK DATA — development only (Phase 3). Replaced by Supabase queries in Phases 4–6
- * and deleted before release. Only feature `api.ts` files and `useCurrentUser` may import it.
+ * TEST FIXTURES — used only by tests (the app reads real data from Supabase).
+ * Screen tests mock `@/features/trips/api` with `fixtureTrips()` / `fixtureTripDetails()`.
  *
  * Every figure is consistent: splits sum to the expense, base shares sum to the
  * converted amount, and balances in each trip sum to exactly zero
  * (verified in data.test.ts).
  */
-import type { CurrentUser, Expense, ExpenseCategory, Trip, TripMember } from '@/types/domain'
+import { AppError } from '@/lib/errors'
+import { computeBalances, simplifyDebts } from '@/lib/money'
+import type { CurrentUser, Expense, ExpenseCategory, Trip, TripDetails, TripMember, TripSummary } from '@/types/domain'
 
 const ANNA = 'u-anna'
 const JONAS = 'u-jonas'
@@ -168,3 +170,42 @@ export const MOCK_EXPENSES: Expense[] = [
     shares: [[ANNA, 92000n, 27140n], [PETER, 92000n, 27140n]],
   }),
 ]
+
+/** What fetchTripDetails would return for `viewerId`; throws not_found like the real API. */
+export function fixtureTripDetails(tripId: string, viewerId: string = MOCK_CURRENT_USER.id): TripDetails {
+  const trip = MOCK_TRIPS.find((t) => t.id === tripId)
+  const members = MOCK_MEMBERS[tripId]
+  if (!trip || !members?.some((m) => m.userId === viewerId)) {
+    throw new AppError('not_found', "This trip doesn't exist or you don't have access to it.")
+  }
+  const expenses = MOCK_EXPENSES.filter((e) => e.tripId === tripId).sort((a, b) =>
+    b.expenseDate.localeCompare(a.expenseDate),
+  )
+  const balances = computeBalances(
+    members.map((m) => m.userId),
+    expenses,
+  )
+  return {
+    trip,
+    members,
+    expenses,
+    balances,
+    transfers: simplifyDebts(balances),
+    totalMinor: expenses.reduce((sum, e) => sum + e.baseAmountMinor, 0n),
+    hasExpenseHistory: expenses.length > 0,
+  }
+}
+
+/** What fetchTrips would return for `viewerId`. */
+export function fixtureTrips(viewerId: string = MOCK_CURRENT_USER.id): TripSummary[] {
+  return MOCK_TRIPS.filter((t) => MOCK_MEMBERS[t.id]?.some((m) => m.userId === viewerId)).map((trip) => {
+    const d = fixtureTripDetails(trip.id, viewerId)
+    return {
+      trip,
+      members: d.members,
+      totalMinor: d.totalMinor,
+      expenseCount: d.expenses.length,
+      myNetMinor: d.balances.find((b) => b.userId === viewerId)?.netMinor ?? 0n,
+    }
+  })
+}

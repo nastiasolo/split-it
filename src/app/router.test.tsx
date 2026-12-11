@@ -8,11 +8,25 @@ vi.mock('@/features/profile/api', () => ({
   updateDisplayName: vi.fn(async () => undefined),
 }))
 
+// Screens read trips through the API module; here it serves the test fixtures instead of Supabase.
+vi.mock('@/features/trips/api', async () => {
+  const { fixtureTripDetails, fixtureTrips } = await import('@/test/fixtures')
+  return {
+    fetchTrips: vi.fn(async (userId: string) => fixtureTrips(userId)),
+    fetchTripDetails: vi.fn(async (tripId: string) => fixtureTripDetails(tripId)),
+  }
+})
+
+vi.mock('@/features/invitations/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/invitations/api')>()),
+  fetchMyInvitations: vi.fn(async () => []),
+}))
+
 const renderAt = (path: string) => renderApp(path).router
 
 const plain = (s: string | null) => (s ?? '').replace(/[\u00a0\u2009\u202f]/g, ' ')
 
-describe('app screens (mock data)', () => {
+describe('app screens (fixture data)', () => {
   it('dashboard lists active and archived trips', async () => {
     renderAt('/')
     expect(await screen.findByRole('heading', { name: 'Italy Summer Trip' })).toBeInTheDocument()

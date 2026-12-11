@@ -91,6 +91,8 @@ export interface TripDetails {
   balances: MemberBalance[]
   transfers: Transfer[]
   totalMinor: bigint
+  /** True once any expense was ever added (even if deleted): the base currency is then locked. */
+  hasExpenseHistory: boolean
 }
 
 export interface TripSummary {

@@ -16,4 +16,9 @@ describe('toAppError', () => {
     const message = getErrorMessage({ code: 'XX000', message: 'internal: relation "secret" ...' })
     expect(message).toBe('Something went wrong. Please try again.')
   })
+  it('shows messages our RPCs raise for users (P0001) as-is', () => {
+    const error = toAppError({ code: 'P0001', message: 'Only the trip owner can invite people.' })
+    expect(error.kind).toBe('validation')
+    expect(error.message).toBe('Only the trip owner can invite people.')
+  })
 })

@@ -6,7 +6,7 @@ import { Chip } from '@/components/ui/Chip'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Select } from '@/components/ui/Select'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { useMockViewer } from '@/features/trips/useMockViewer'
+import { useSignedInUser } from '@/features/auth/useAuth'
 import { CATEGORY_META, UNCATEGORISED } from '@/features/expenses/categories'
 import { ExpenseRow } from '@/features/expenses/ExpenseRow'
 import {
@@ -21,7 +21,7 @@ import { formatDate } from '@/lib/format'
 import { EXPENSE_CATEGORIES } from '@/types/domain'
 
 export function ExpensesPage() {
-  const user = useMockViewer()
+  const user = useSignedInUser()
   const { data } = useTripFromRoute()
   // Filters live in the URL: they survive reloads and work with the back button.
   const [params, setParams] = useSearchParams()

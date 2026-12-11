@@ -225,7 +225,38 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            [_ in never]: never
+            "accept_email_invitation":
+{ Args: { "p_invitation_id": string }; Returns: string
+                           },
+"accept_invitation":
+{ Args: { "p_secret": string }; Returns: {
+              "status": string,"trip_id": string
+            }[]
+                           },
+"create_invitation":
+{ Args: { "p_email"?: string,"p_kind": string,"p_trip_id": string }; Returns: {
+              "expires_at": string,"invitation_id": string,"secret": string
+            }[]
+                           },
+"get_invitation_preview":
+{ Args: { "p_secret": string }; Returns: {
+              "destination": string,"end_date": string,"inviter_name": string,"member_count": number,"start_date": string,"status": string,"trip_id": string,"trip_name": string
+            }[]
+                           },
+"leave_trip":
+{ Args: { "p_trip_id": string }; Returns: undefined
+                           },
+"list_my_invitations":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "destination": string,"end_date": string,"expires_at": string,"invitation_id": string,"inviter_name": string,"start_date": string,"trip_id": string,"trip_name": string
+            }[]
+                           },
+"remove_trip_member":
+{ Args: { "p_trip_id": string,"p_user_id": string }; Returns: undefined
+                           },
+"revoke_invitation":
+{ Args: { "p_invitation_id": string }; Returns: undefined
+                           }
           }
           Enums: {
             [_ in never]: never

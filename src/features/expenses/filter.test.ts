@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MOCK_EXPENSES } from '@/mocks/data'
+import { MOCK_EXPENSES } from '@/test/fixtures'
 import { filterAndSortExpenses, groupByDate, parseExpenseFilters, type ExpenseFilters } from './filter'
 
 const thailand = MOCK_EXPENSES.filter((e) => e.tripId === 't-thailand')

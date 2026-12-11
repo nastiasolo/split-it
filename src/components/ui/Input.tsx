@@ -28,7 +28,7 @@ export function Input({ label, hint, error, className, id, ...props }: InputProp
         aria-describedby={describedBy}
         className={cn(
           'h-11 rounded-xl border bg-surface px-3 text-base outline-none transition',
-          'placeholder:text-muted focus:border-accent focus:ring-2 focus:ring-accent/25',
+          'placeholder:text-muted focus:border-focus focus:ring-2 focus:ring-focus/25',
           error ? 'border-negative' : 'border-border',
           className,
         )}

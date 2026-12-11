@@ -1,6 +1,7 @@
 /**
  * Display formatting (en-GB). Pure functions — no React, easy to test.
  */
+import { todayIso } from './dates'
 
 const LOCALE = 'en-GB'
 
@@ -26,6 +27,11 @@ function parseIsoDate(isoDate: string): Date {
 }
 
 /** "2027-03-12" → "12 Mar 2027" */
+/** A timestamp as the calendar date in the viewer's time zone, e.g. "12 Mar 2027". */
+export function formatLocalDate(timestamp: string): string {
+  return formatDate(todayIso(new Date(timestamp)))
+}
+
 export function formatDate(isoDate: string): string {
   return dateFormatter.format(parseIsoDate(isoDate))
 }

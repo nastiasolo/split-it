@@ -42,7 +42,11 @@ const PG_CODE_KINDS: Record<string, AppErrorKind> = {
   '23505': 'conflict', // unique_violation
   '23514': 'validation', // check_violation
   '22023': 'validation', // invalid_parameter_value (raised by our RPCs)
+  P0001: 'validation', // raise_exception: our RPCs' user-facing errors (message shown as-is)
 }
+
+/** Codes whose server message is written for users (English, no internals) and shown verbatim. */
+const SHOW_SERVER_MESSAGE = new Set(['P0001'])
 
 function hasCode(e: unknown): e is { code: string; message?: string } {
   return typeof e === 'object' && e !== null && typeof (e as { code?: unknown }).code === 'string'
@@ -56,7 +60,9 @@ export function toAppError(error: unknown): AppError {
   }
   if (hasCode(error)) {
     const kind = PG_CODE_KINDS[error.code] ?? 'unknown'
-    return new AppError(kind, DEFAULT_MESSAGES[kind], { cause: error })
+    const message =
+      SHOW_SERVER_MESSAGE.has(error.code) && error.message ? error.message : DEFAULT_MESSAGES[kind]
+    return new AppError(kind, message, { cause: error })
   }
   return new AppError('unknown', DEFAULT_MESSAGES.unknown, { cause: error })
 }

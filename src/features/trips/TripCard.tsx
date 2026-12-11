@@ -77,7 +77,8 @@ export function TripCard({ summary, index, today }: TripCardProps) {
         </div>
         <AvatarStack
           people={members.map((m) => ({ id: m.userId, name: m.displayName }))}
-          ringClassName={onFill ? (index % FILLS.length === 0 ? 'ring-lime' : 'ring-violet') : 'ring-surface'}
+          // A white ring keeps avatars visible even when their colour matches the card's.
+          ringClassName={onFill ? 'ring-white' : 'ring-surface'}
         />
       </div>
     </Link>

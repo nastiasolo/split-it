@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/Card'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { SectionHeader } from '@/components/ui/SectionHeader'
 import { Skeleton } from '@/components/ui/Skeleton'
-import { useMockViewer } from '@/features/trips/useMockViewer'
+import { useSignedInUser } from '@/features/auth/useAuth'
 import { BalanceRow } from '@/features/balances/BalanceRow'
 import { TransferRow } from '@/features/balances/TransferRow'
 import { maxAbsNet } from '@/features/balances/utils'
@@ -12,7 +12,7 @@ import { useTripFromRoute } from '@/features/trips/useTripParam'
 import { compareBigintDesc } from '@/lib/bigint'
 
 export function BalancesPage() {
-  const user = useMockViewer()
+  const user = useSignedInUser()
   const { data } = useTripFromRoute()
 
   if (!data) return <Skeleton className="h-96 rounded-card" />
