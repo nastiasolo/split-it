@@ -28,6 +28,7 @@ Log in as a demo traveller such as `anna@example.com` (see [docs/SUPABASE.md](do
 | `npm run db:reset` | Rebuild the local database from migrations and load demo data |
 | `npm run db:test` | Database security tests (pgTAP) |
 | `npm run db:types` | Regenerate database TypeScript types |
+| `node scripts/generate-money-parity-tests.mjs` | Regenerate the SQL money tests after editing `src/lib/money/test-vectors.json` |
 
 ## Project structure
 
@@ -43,5 +44,5 @@ src/
   test/          Test setup, render helper and fixtures (test-only data)
 docs/            Planning and setup documentation (Supabase: docs/SUPABASE.md)
 supabase/        Migrations, database tests, demo seed, email templates, local config
-scripts/         Code generators (currency list)
+scripts/         Code generators (currency list, SQL money parity tests)
 ```

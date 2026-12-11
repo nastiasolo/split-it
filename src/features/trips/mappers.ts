@@ -16,8 +16,8 @@ export const MEMBER_COLUMNS = 'user_id, role, joined_at, profiles(display_name)'
 
 /** Columns for Expense including its splits. */
 export const EXPENSE_COLUMNS =
-  'id, trip_id, paid_by, amount_minor::text, currency, exchange_rate::text, rate_source, base_currency, ' +
-  'base_amount_minor::text, split_method, category, comment, expense_date, created_by, created_at, ' +
+  'id, trip_id, paid_by, amount_minor::text, currency, exchange_rate::text, rate_source, rate_date, base_currency, ' +
+  'base_amount_minor::text, split_method, category, comment, expense_date, created_by, created_at, version, deleted_at, ' +
   'expense_splits(user_id, share_minor::text, base_share_minor::text)'
 
 export interface TripRow {
@@ -53,6 +53,7 @@ export interface ExpenseRow {
   currency: string
   exchange_rate: string
   rate_source: string
+  rate_date: string | null
   base_currency: string
   base_amount_minor: string
   split_method: string
@@ -61,6 +62,8 @@ export interface ExpenseRow {
   expense_date: string
   created_by: string
   created_at: string
+  version: number
+  deleted_at: string | null
   expense_splits: SplitRow[]
 }
 
@@ -117,6 +120,7 @@ export function toExpense(row: ExpenseRow): Expense {
     currency: row.currency,
     exchangeRate: row.exchange_rate,
     rateSource: oneOf<RateSource>(row.rate_source, ['auto', 'manual', 'same'], 'rate source'),
+    rateDate: row.rate_date,
     baseCurrency: row.base_currency,
     baseAmountMinor: parseBigint(row.base_amount_minor, 'base_amount_minor'),
     splitMethod: oneOf<SplitMethod>(row.split_method, ['equal', 'custom'], 'split method'),
@@ -125,6 +129,8 @@ export function toExpense(row: ExpenseRow): Expense {
     expenseDate: row.expense_date,
     createdBy: row.created_by,
     createdAt: row.created_at,
+    version: row.version,
+    deletedAt: row.deleted_at,
     splits: row.expense_splits
       .map((s) => ({
         userId: s.user_id,

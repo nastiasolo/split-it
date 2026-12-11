@@ -26,12 +26,23 @@ function parseIsoDate(isoDate: string): Date {
   return date
 }
 
-/** "2027-03-12" → "12 Mar 2027" */
 /** A timestamp as the calendar date in the viewer's time zone, e.g. "12 Mar 2027". */
 export function formatLocalDate(timestamp: string): string {
   return formatDate(todayIso(new Date(timestamp)))
 }
 
+/** A timestamp in the viewer's time zone, e.g. "12 Mar 2027, 14:05". */
+export function formatDateTime(timestamp: string): string {
+  return new Intl.DateTimeFormat(LOCALE, {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(new Date(timestamp))
+}
+
+/** "2027-03-12" → "12 Mar 2027" */
 export function formatDate(isoDate: string): string {
   return dateFormatter.format(parseIsoDate(isoDate))
 }

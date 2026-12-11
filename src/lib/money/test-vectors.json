@@ -10,7 +10,8 @@
     { "name": "exact half rounds up", "amount": "10", "fromUnits": 2, "toUnits": 2, "rate": "0.05", "expected": "1" },
     { "name": "just below half rounds down", "amount": "10", "fromUnits": 2, "toUnits": 2, "rate": "0.0499999999", "expected": "0" },
     { "name": "large amount stays exact", "amount": "99999999999999", "fromUnits": 2, "toUnits": 2, "rate": "7.4612345678", "expected": "746123456779993" },
-    { "name": "smallest rate", "amount": "1000000000000", "fromUnits": 2, "toUnits": 2, "rate": "0.0000000001", "expected": "100" }
+    { "name": "smallest rate", "amount": "1000000000000", "fromUnits": 2, "toUnits": 2, "rate": "0.0000000001", "expected": "100" },
+    { "name": "result far beyond 2^53 (max amount, high rate)", "amount": "99999999999999", "fromUnits": 2, "toUnits": 2, "rate": "1234.5678901234", "expected": "123456789012338765" }
   ],
   "allocate": [
     { "name": "equal, divides evenly", "total": "150000", "weights": { "a": "1", "b": "1", "c": "1" }, "expected": { "a": "50000", "b": "50000", "c": "50000" } },
@@ -20,6 +21,7 @@
     { "name": "proportional, exact", "total": "124800", "weights": { "a": "160000", "b": "320000", "c": "160000" }, "expected": { "a": "31200", "b": "62400", "c": "31200" } },
     { "name": "proportional, largest remainder wins", "total": "100", "weights": { "a": "1", "b": "2", "c": "3" }, "expected": { "a": "17", "b": "33", "c": "50" } },
     { "name": "zero weight never receives leftovers", "total": "10", "weights": { "a": "0", "b": "1", "c": "1", "d": "1" }, "expected": { "a": "0", "b": "4", "c": "3", "d": "3" } },
-    { "name": "zero total", "total": "0", "weights": { "a": "1", "b": "1" }, "expected": { "a": "0", "b": "0" } }
+    { "name": "zero total", "total": "0", "weights": { "a": "1", "b": "1" }, "expected": { "a": "0", "b": "0" } },
+    { "name": "total far beyond 2^53", "total": "123456789012338765", "weights": { "x": "99999999999998", "y": "1" }, "expected": { "x": "123456789012337530", "y": "1235" } }
   ]
 }

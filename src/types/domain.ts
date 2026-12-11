@@ -59,6 +59,8 @@ export interface Expense {
   /** Decimal string (base units per 1 original unit), e.g. "0.1950000000". Never a float. */
   exchangeRate: string
   rateSource: RateSource
+  /** The day the automatic rate is for (null for manual or same-currency rates). */
+  rateDate: string | null
   baseCurrency: string
   baseAmountMinor: bigint
   splitMethod: SplitMethod
@@ -67,6 +69,10 @@ export interface Expense {
   expenseDate: string
   createdBy: string
   createdAt: string
+  /** Increases on every edit; sent back when saving so concurrent edits are detected. */
+  version: number
+  /** Set when the expense was deleted (it then no longer counts towards balances). */
+  deletedAt: string | null
   splits: ExpenseSplit[]
 }
 

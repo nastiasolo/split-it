@@ -67,3 +67,29 @@ export function convertMinor(amountMinor: bigint, fromUnits: number, toUnits: nu
   const denominator = RATE_SCALE * 10n ** BigInt(fromUnits)
   return divRoundHalfAwayFromZero(numerator, denominator)
 }
+
+/**
+ * Turns a decimal number literal from an API (e.g. "0.20328", "1.6948e-5", "1.0") into a
+ * Rate, rounding half up to 10 decimals with integer maths — the value never passes
+ * through a floating-point number. Returns null if it isn't a positive number or rounds to 0.
+ */
+export function rateFromDecimalLiteral(literal: string): Rate | null {
+  const match = /^(\d+)(?:\.(\d+))?(?:[eE]([+-]?\d+))?$/.exec(literal.trim())
+  if (!match) return null
+  const digits = `${match[1] ?? ''}${match[2] ?? ''}`
+  // value = digits × 10^(exponent − number of fraction digits)
+  const shift = Number(match[3] ?? '0') - (match[2]?.length ?? 0) + RATE_DECIMALS
+  if (!Number.isSafeInteger(shift) || shift > 40 || shift < -60) return null
+  const mantissa = BigInt(digits)
+  const scaled = shift >= 0 ? mantissa * 10n ** BigInt(shift) : divRoundHalfAwayFromZero(mantissa, 10n ** BigInt(-shift))
+  if (scaled === 0n || scaled >= 10n ** BigInt(MAX_RATE_INTEGER_DIGITS + RATE_DECIMALS)) return null
+  const text = scaled.toString().padStart(RATE_DECIMALS + 1, '0')
+  return { normalized: `${text.slice(0, -RATE_DECIMALS)}.${text.slice(-RATE_DECIMALS)}`, scaled }
+}
+
+/** A rate for display: trailing zeros trimmed, at least 2 decimals ("0.1950000000" → "0.195"). */
+export function formatRate(normalized: string): string {
+  const [whole = '0', fraction = ''] = normalized.split('.')
+  const trimmed = fraction.replace(/0+$/, '')
+  return `${whole}.${trimmed.padEnd(2, '0')}`
+}

@@ -69,10 +69,11 @@ insert into seed_expenses values
   ('c0000000-0000-4000-8000-000000000009', 'b0000000-0000-4000-8000-000000000003', 'a0000000-0000-4000-8000-000000000001', 184000, 'CZK', 0.295, 54280, 'equal', 'food_drinks', 'Dinner & beer at U Fleků', '2026-10-10',
    '{"a0000000-0000-4000-8000-000000000001":[92000,27140],"a0000000-0000-4000-8000-000000000002":[92000,27140]}');
 
-insert into public.expenses (id, trip_id, paid_by, amount_minor, currency, exchange_rate, rate_source, base_currency,
+insert into public.expenses (id, trip_id, paid_by, amount_minor, currency, exchange_rate, rate_source, rate_date, base_currency,
                              base_amount_minor, split_method, category, comment, expense_date, created_by, created_at)
 select e.id, e.trip_id, e.paid_by, e.amount_minor, e.currency, e.rate,
        case when e.currency = t.base_currency then 'same' else 'auto' end,
+       case when e.currency = t.base_currency then null else e.expense_date end,
        t.base_currency, e.base_amount_minor, e.split_method, e.category, e.comment, e.expense_date, e.paid_by,
        e.expense_date + time '12:00'
 from seed_expenses e join public.trips t on t.id = e.trip_id;

@@ -108,6 +108,7 @@ function expense(
     currency: e.currency,
     exchangeRate: e.rate,
     rateSource: e.currency === 'DKK' ? 'same' : 'auto',
+    rateDate: e.currency === 'DKK' ? null : e.date,
     baseCurrency: 'DKK',
     baseAmountMinor: e.baseAmountMinor,
     splitMethod: e.split,
@@ -116,6 +117,8 @@ function expense(
     expenseDate: e.date,
     createdBy: e.paidBy,
     createdAt: `${e.date}T12:00:00Z`,
+    version: 1,
+    deletedAt: null,
     splits: e.shares.map(([userId, shareMinor, baseShareMinor]) => ({ userId, shareMinor, baseShareMinor })),
   }
 }

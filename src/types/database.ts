@@ -233,10 +233,16 @@ isOneToOne: false
               "status": string,"trip_id": string
             }[]
                            },
+"create_expense":
+{ Args: { "p_amount_minor": number,"p_category": string,"p_comment": string,"p_currency": string,"p_exchange_rate": number,"p_expense_date": string,"p_paid_by": string,"p_participants": (string)[],"p_rate_date": string,"p_rate_source": string,"p_shares": (number)[],"p_split_method": string,"p_trip_id": string }; Returns: string
+                           },
 "create_invitation":
 { Args: { "p_email"?: string,"p_kind": string,"p_trip_id": string }; Returns: {
               "expires_at": string,"invitation_id": string,"secret": string
             }[]
+                           },
+"delete_expense":
+{ Args: { "p_expected_version": number,"p_expense_id": string }; Returns: undefined
                            },
 "get_invitation_preview":
 { Args: { "p_secret": string }; Returns: {
@@ -256,6 +262,9 @@ isOneToOne: false
                            },
 "revoke_invitation":
 { Args: { "p_invitation_id": string }; Returns: undefined
+                           },
+"update_expense":
+{ Args: { "p_amount_minor": number,"p_category": string,"p_comment": string,"p_currency": string,"p_exchange_rate": number,"p_expected_version": number,"p_expense_date": string,"p_expense_id": string,"p_paid_by": string,"p_participants": (string)[],"p_rate_date": string,"p_rate_source": string,"p_shares": (number)[],"p_split_method": string }; Returns: undefined
                            }
           }
           Enums: {

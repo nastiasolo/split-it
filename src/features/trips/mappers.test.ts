@@ -9,6 +9,7 @@ const expenseRow: ExpenseRow = {
   currency: 'THB',
   exchange_rate: '0.1950000000',
   rate_source: 'manual',
+  rate_date: null,
   base_currency: 'DKK',
   base_amount_minor: '1756403854674494',
   split_method: 'equal',
@@ -17,6 +18,8 @@ const expenseRow: ExpenseRow = {
   expense_date: '2026-12-01',
   created_by: 'u2',
   created_at: '2026-12-01T10:00:00Z',
+  version: 1,
+  deleted_at: null,
   expense_splits: [
     { user_id: 'u2', share_minor: '4503599627370496', base_share_minor: '878201927337247' },
     { user_id: 'u1', share_minor: '4503599627370497', base_share_minor: '878201927337247' },

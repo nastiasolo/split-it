@@ -5,7 +5,8 @@ import { afterEach, vi } from 'vitest'
 afterEach(() => cleanup())
 
 // jsdom has no matchMedia; default to "light" OS preference in tests.
-Object.defineProperty(window, 'matchMedia', {
+// (Skipped for the few tests that run in the plain Node environment.)
+if (typeof window !== 'undefined') Object.defineProperty(window, 'matchMedia', {
   writable: true,
   value: vi.fn((query: string) => ({
     matches: false,
