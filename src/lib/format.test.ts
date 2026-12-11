@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDate, formatDateRange, formatMoney, minorToDecimalString } from './format'
+import { formatDate, formatDateRange, formatMoney, formatMoneyParts, minorToDecimalString } from './format'
 
 // Intl uses special spaces (non-breaking U+00A0, thin U+2009, narrow U+202F);
 // normalise them to plain spaces for readable assertions.
@@ -63,5 +63,16 @@ describe('formatDate', () => {
   it('formats ranges compactly', () => {
     expect(formatDateRange('2027-03-12', '2027-03-19')).toBe('12–19 Mar 2027')
     expect(plain(formatDateRange('2027-03-28', '2027-04-02'))).toBe('28 Mar – 2 Apr 2027')
+  })
+})
+
+describe('formatMoneyParts', () => {
+  it('splits into currency, grouped integer and fraction', () => {
+    expect(formatMoneyParts(700814n, 'DKK', 2)).toEqual({ sign: '', currency: 'DKK', integer: '7,008', fraction: '14' })
+  })
+  it('handles signs and zero-decimal currencies', () => {
+    expect(formatMoneyParts(-5n, 'EUR', 2)).toMatchObject({ sign: '-', integer: '0', fraction: '05' })
+    expect(formatMoneyParts(300n, 'JPY', 0, { signDisplay: 'exceptZero' })).toMatchObject({ sign: '+', integer: '300', fraction: '' })
+    expect(formatMoneyParts(0n, 'EUR', 2, { signDisplay: 'exceptZero' }).sign).toBe('')
   })
 })

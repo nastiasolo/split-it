@@ -1,43 +1,80 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/bricolage-grotesque/standard.css';
+@import '@fontsource-variable/inter';
 
 /* Dark mode is driven by a `.dark` class on <html> (set by the theme provider),
    not only by the OS setting, so users can override it. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Design tokens. Components use semantic names (bg-surface, text-muted,
- * text-positive…) instead of raw colours, so light/dark is handled in one place.
+ * Design tokens.
+ * Palette: acid lime + soft violet + ink black on warm light grey.
+ * Components use semantic names (bg-surface, text-muted, text-positive…),
+ * so light/dark is defined only here.
+ *
+ *  - ink:       the dark "hero" cards and the floating nav
+ *  - lime/violet: playful fills (cards, chips, avatars) — always with ink text
+ *  - positive/negative: money semantics. Lime is not readable as text on white,
+ *    so "positive" text is a deeper green in light mode.
  */
 :root {
   color-scheme: light;
-  --bg: oklch(0.975 0.006 250);
+  --bg: oklch(0.955 0.004 100);
   --surface: oklch(1 0 0);
-  --surface-2: oklch(0.955 0.008 250);
-  --border: oklch(0.9 0.01 250);
-  --text: oklch(0.22 0.02 260);
-  --muted: oklch(0.52 0.02 260);
-  --accent: oklch(0.53 0.19 262);
-  --accent-fg: oklch(0.99 0 0);
-  --accent-soft: oklch(0.94 0.04 262);
-  --sunset: oklch(0.74 0.15 45);
-  --positive: oklch(0.56 0.14 155);
-  --negative: oklch(0.58 0.2 25);
+  --surface-2: oklch(0.935 0.004 100);
+  --border: oklch(0.9 0.004 100);
+  --text: oklch(0.18 0.005 100);
+  --muted: oklch(0.5 0.01 100);
+
+  --ink: oklch(0.17 0.004 100);
+  --ink-2: oklch(0.25 0.004 100);
+  --ink-fg: oklch(0.98 0 0);
+  --ink-muted: oklch(0.72 0.005 100);
+
+  --lime: oklch(0.92 0.2 120);
+  --lime-soft: oklch(0.96 0.09 120);
+  --violet: oklch(0.74 0.15 305);
+  --violet-soft: oklch(0.93 0.045 305);
+  --pink: oklch(0.7 0.2 0);
+  --sky: oklch(0.85 0.09 230);
+  --peach: oklch(0.86 0.09 55);
+
+  --primary: var(--ink);
+  --primary-fg: var(--ink-fg);
+
+  --positive: oklch(0.52 0.15 145);
+  --positive-soft: oklch(0.95 0.08 125);
+  --negative: oklch(0.58 0.22 10);
+  --negative-soft: oklch(0.95 0.035 10);
+  --focus: oklch(0.6 0.2 305);
 }
 
 .dark {
   color-scheme: dark;
-  --bg: oklch(0.17 0.015 260);
-  --surface: oklch(0.215 0.018 260);
-  --surface-2: oklch(0.26 0.02 260);
-  --border: oklch(0.31 0.02 260);
-  --text: oklch(0.96 0.005 250);
-  --muted: oklch(0.7 0.015 255);
-  --accent: oklch(0.68 0.16 262);
-  --accent-fg: oklch(0.15 0.02 262);
-  --accent-soft: oklch(0.3 0.07 262);
-  --sunset: oklch(0.78 0.14 50);
-  --positive: oklch(0.75 0.15 155);
-  --negative: oklch(0.72 0.17 25);
+  --bg: oklch(0.14 0.003 100);
+  --surface: oklch(0.2 0.004 100);
+  --surface-2: oklch(0.25 0.004 100);
+  --border: oklch(0.29 0.004 100);
+  --text: oklch(0.97 0.003 100);
+  --muted: oklch(0.7 0.008 100);
+
+  --ink: oklch(0.23 0.004 100);
+  --ink-2: oklch(0.3 0.004 100);
+  --ink-fg: oklch(0.98 0 0);
+  --ink-muted: oklch(0.72 0.005 100);
+
+  --lime-soft: oklch(0.3 0.06 120);
+  --violet-soft: oklch(0.3 0.06 305);
+
+  /* In dark mode the main call-to-action is lime, like a highlighter. */
+  --primary: var(--lime);
+  --primary-fg: oklch(0.17 0.004 100);
+
+  --positive: oklch(0.88 0.19 125);
+  --positive-soft: oklch(0.3 0.06 125);
+  --negative: oklch(0.74 0.17 5);
+  --negative-soft: oklch(0.3 0.07 5);
+  --focus: oklch(0.8 0.13 305);
 }
 
 @theme inline {
@@ -47,15 +84,35 @@
   --color-border: var(--border);
   --color-text: var(--text);
   --color-muted: var(--muted);
-  --color-accent: var(--accent);
-  --color-accent-fg: var(--accent-fg);
-  --color-accent-soft: var(--accent-soft);
-  --color-sunset: var(--sunset);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-fg: var(--ink-fg);
+  --color-ink-muted: var(--ink-muted);
+  --color-lime: var(--lime);
+  --color-lime-soft: var(--lime-soft);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-pink: var(--pink);
+  --color-sky: var(--sky);
+  --color-peach: var(--peach);
+  --color-primary: var(--primary);
+  --color-primary-fg: var(--primary-fg);
   --color-positive: var(--positive);
+  --color-positive-soft: var(--positive-soft);
   --color-negative: var(--negative);
+  --color-negative-soft: var(--negative-soft);
+  --color-focus: var(--focus);
+  /* Fixed dark text for use on lime/violet fills in both themes. */
+  --color-on-fill: oklch(0.17 0.004 100);
+
   --font-sans:
-    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', 'Inter Variable', ui-sans-serif, system-ui,
     sans-serif;
+
+  --radius-card: 1.75rem;
+  --shadow-soft: 0 1px 2px oklch(0 0 0 / 0.04), 0 8px 24px -12px oklch(0 0 0 / 0.12);
+  --shadow-float: 0 12px 32px -8px oklch(0 0 0 / 0.35);
 }
 
 @layer base {
@@ -64,11 +121,17 @@
     -webkit-text-size-adjust: 100%;
   }
   body {
-    @apply bg-bg text-text font-sans antialiased;
+    @apply bg-bg font-sans text-text antialiased;
     min-height: 100dvh;
   }
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+    letter-spacing: -0.02em;
+  }
   :focus-visible {
-    @apply outline-2 outline-offset-2 outline-accent;
+    @apply outline-2 outline-offset-2 outline-focus;
   }
 }
 
@@ -78,4 +141,19 @@
 
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Small rotated label, a playful "sticker" accent. Use sparingly. */
+@utility sticker {
+  @apply inline-block rounded-md px-2 py-0.5 font-display text-xs font-extrabold tracking-wide text-on-fill uppercase;
+  rotate: -4deg;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

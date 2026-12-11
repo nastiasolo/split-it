@@ -1,72 +1,52 @@
-import { ArrowLeftRight, LayoutDashboard, ReceiptText, Settings, Users, type LucideIcon } from 'lucide-react'
-import { Link, NavLink, Outlet, useParams } from 'react-router'
-import { cn } from '@/lib/cn'
+import { Archive, ArrowLeft, Settings2 } from 'lucide-react'
+import { Link, Outlet, useParams } from 'react-router'
+import { ErrorState } from '@/components/ui/ErrorState'
+import { Skeleton } from '@/components/ui/Skeleton'
+import { useTripDetails } from '@/features/trips/hooks'
+import { TripNav } from './TripNav'
 
-const TABS: Array<{ to: string; label: string; icon: LucideIcon; end?: boolean }> = [
-  { to: '', label: 'Overview', icon: LayoutDashboard, end: true },
-  { to: 'expenses', label: 'Expenses', icon: ReceiptText },
-  { to: 'balances', label: 'Balances', icon: ArrowLeftRight },
-  { to: 'members', label: 'Members', icon: Users },
-]
+const iconButton =
+  'grid size-11 shrink-0 place-items-center rounded-full bg-surface shadow-soft transition hover:bg-surface-2'
 
-/**
- * Layout for /trips/:tripId/*.
- * Mobile: fixed bottom tab bar (thumb-reachable). Desktop: tabs under the trip header.
- */
+/** Layout for /trips/:tripId/*: header, archived notice, page, floating nav. */
 export function TripLayout() {
-  const { tripId } = useParams()
+  const { tripId = '' } = useParams()
+  const { data, error, isPending, refetch } = useTripDetails(tripId)
+
+  if (error) return <ErrorState error={error} onRetry={() => void refetch()} />
+
+  const archived = data?.trip.status === 'archived'
 
   return (
-    <div className="pb-24 sm:pb-0">
-      <div className="mb-4 flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <Link to="/" className="text-sm text-muted hover:text-text">
-            ← All trips
-          </Link>
-          {/* Real trip name is loaded in Phase 3 (mock) / Phase 5 (database). */}
-          <h1 className="truncate text-2xl font-bold tracking-tight">Trip</h1>
+    <div className="pb-28">
+      <div className="mb-5 flex items-center gap-3">
+        <Link to="/" aria-label="All trips" className={iconButton}>
+          <ArrowLeft className="size-5" aria-hidden />
+        </Link>
+        <div className="min-w-0 flex-1">
+          {isPending ? (
+            <Skeleton className="h-7 w-48" />
+          ) : (
+            <h1 className="truncate text-2xl font-extrabold">{data.trip.name}</h1>
+          )}
         </div>
-        <Link
-          to={`/trips/${tripId}/settings`}
-          aria-label="Trip settings"
-          className="grid size-10 shrink-0 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
-        >
-          <Settings className="size-5" aria-hidden />
+        <Link to={`/trips/${tripId}/settings`} aria-label="Trip settings" className={iconButton}>
+          <Settings2 className="size-5" aria-hidden />
         </Link>
       </div>
 
-      <nav
-        aria-label="Trip sections"
-        className={cn(
-          'fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 pb-safe backdrop-blur',
-          'sm:static sm:mb-6 sm:border-t-0 sm:border-b sm:bg-transparent sm:pb-0 sm:backdrop-blur-none',
-        )}
-      >
-        <ul className="mx-auto flex max-w-4xl justify-around sm:justify-start sm:gap-1">
-          {TABS.map(({ to, label, icon: Icon, end }) => (
-            <li key={label} className="flex-1 sm:flex-none">
-              <NavLink
-                to={to}
-                end={end}
-                className={({ isActive }) =>
-                  cn(
-                    'flex flex-col items-center gap-0.5 py-2 text-xs font-medium transition',
-                    'sm:flex-row sm:gap-2 sm:border-b-2 sm:px-3 sm:py-3 sm:text-sm',
-                    isActive
-                      ? 'text-accent sm:border-accent'
-                      : 'text-muted hover:text-text sm:border-transparent',
-                  )
-                }
-              >
-                <Icon className="size-5 sm:size-4" aria-hidden />
-                {label}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {archived && (
+        <div className="mb-5 flex items-center gap-3 rounded-2xl bg-violet-soft p-3 text-sm">
+          <Archive className="size-5 shrink-0" aria-hidden />
+          <p>
+            <span className="font-semibold">This trip is archived.</span> You can view everything, but nothing can be
+            changed.
+          </p>
+        </div>
+      )}
 
       <Outlet />
+      <TripNav tripId={tripId} canAdd={!isPending && !archived} />
     </div>
   )
 }

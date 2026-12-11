@@ -1,17 +1,17 @@
 import { cn } from '@/lib/cn'
+import { getMinorUnits } from '@/lib/currencies'
 import { formatMoney } from '@/lib/format'
 
 export interface AmountProps {
   /** Integer amount in minor units, e.g. 150000n = 1,500.00 */
   minor: bigint
   currency: string
-  minorUnits: number
   /** 'balance' colours positive/negative and always shows the sign. */
   tone?: 'neutral' | 'balance'
   className?: string
 }
 
-export function Amount({ minor, currency, minorUnits, tone = 'neutral', className }: AmountProps) {
+export function Amount({ minor, currency, tone = 'neutral', className }: AmountProps) {
   const isBalance = tone === 'balance'
   return (
     <span
@@ -22,7 +22,9 @@ export function Amount({ minor, currency, minorUnits, tone = 'neutral', classNam
         className,
       )}
     >
-      {formatMoney(minor, currency, minorUnits, { signDisplay: isBalance ? 'exceptZero' : 'auto' })}
+      {formatMoney(minor, currency, getMinorUnits(currency), {
+        signDisplay: isBalance ? 'exceptZero' : 'auto',
+      })}
     </span>
   )
 }

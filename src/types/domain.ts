@@ -1,0 +1,103 @@
+/**
+ * Domain model used by the UI.
+ * Money is always `bigint` in minor units (øre, cents, satang) — never `number`.
+ * Dates are ISO calendar dates ("2026-11-21"); timestamps are ISO strings.
+ */
+export type TripStatus = 'active' | 'archived'
+export type MemberRole = 'owner' | 'member'
+export type SplitMethod = 'equal' | 'custom'
+export type RateSource = 'auto' | 'manual' | 'same'
+
+export const EXPENSE_CATEGORIES = [
+  'accommodation',
+  'food_drinks',
+  'transport',
+  'activities',
+  'shopping',
+  'other',
+] as const
+export type ExpenseCategory = (typeof EXPENSE_CATEGORIES)[number]
+
+export interface CurrentUser {
+  id: string
+  displayName: string
+}
+
+export interface Trip {
+  id: string
+  name: string
+  destination: string | null
+  startDate: string
+  endDate: string
+  baseCurrency: string
+  status: TripStatus
+  createdBy: string
+  createdAt: string
+}
+
+export interface TripMember {
+  userId: string
+  displayName: string
+  role: MemberRole
+  joinedAt: string
+}
+
+export interface ExpenseSplit {
+  userId: string
+  /** Share in the expense's original currency. */
+  shareMinor: bigint
+  /** Share in the trip's base currency. Shares always sum to the expense's baseAmountMinor. */
+  baseShareMinor: bigint
+}
+
+export interface Expense {
+  id: string
+  tripId: string
+  paidBy: string
+  amountMinor: bigint
+  currency: string
+  /** Decimal string (base units per 1 original unit), e.g. "0.1950000000". Never a float. */
+  exchangeRate: string
+  rateSource: RateSource
+  baseCurrency: string
+  baseAmountMinor: bigint
+  splitMethod: SplitMethod
+  category: ExpenseCategory | null
+  comment: string | null
+  expenseDate: string
+  createdBy: string
+  createdAt: string
+  splits: ExpenseSplit[]
+}
+
+export interface MemberBalance {
+  userId: string
+  paidMinor: bigint
+  owedMinor: bigint
+  /** paid − owed. Positive: should receive money. Negative: owes money. */
+  netMinor: bigint
+}
+
+export interface Transfer {
+  fromUserId: string
+  toUserId: string
+  amountMinor: bigint
+}
+
+export interface TripDetails {
+  trip: Trip
+  members: TripMember[]
+  expenses: Expense[]
+  balances: MemberBalance[]
+  transfers: Transfer[]
+  totalMinor: bigint
+}
+
+export interface TripSummary {
+  trip: Trip
+  members: TripMember[]
+  totalMinor: bigint
+  expenseCount: number
+  /** The current user's net balance in this trip. */
+  myNetMinor: bigint
+}

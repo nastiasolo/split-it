@@ -40,10 +40,14 @@ export function formatDateRange(startIso: string, endIso: string): string {
  * We build the decimal string ourselves and hand Intl a *string*, so no value
  * ever passes through a floating-point number.
  */
-export function minorToDecimalString(minor: bigint, minorUnits: number): string {
+function assertMinorUnits(minorUnits: number) {
   if (!Number.isInteger(minorUnits) || minorUnits < 0 || minorUnits > 4) {
     throw new RangeError(`Unsupported minor units: ${minorUnits}`)
   }
+}
+
+export function minorToDecimalString(minor: bigint, minorUnits: number): string {
+  assertMinorUnits(minorUnits)
   const negative = minor < 0n
   const abs = negative ? -minor : minor
   const factor = 10n ** BigInt(minorUnits)
@@ -75,4 +79,41 @@ export function formatMoney(
     signDisplay: options.signDisplay ?? 'auto',
   })
   return formatter.format(minorToDecimalString(minor, minorUnits) as Intl.StringNumericLiteral)
+}
+
+export interface MoneyParts {
+  sign: '' | '+' | '-'
+  currency: string
+  /** Grouped whole part, e.g. "7,008" */
+  integer: string
+  /** Fraction digits without the dot, e.g. "14"; empty for 0-decimal currencies */
+  fraction: string
+}
+
+const integerFormatter = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0 })
+
+/**
+ * Splits an amount into parts so large figures can be styled
+ * (e.g. small currency code and decimals next to a big whole number).
+ */
+export function formatMoneyParts(
+  minor: bigint,
+  currency: string,
+  minorUnits: number,
+  options: FormatMoneyOptions = {},
+): MoneyParts {
+  assertMinorUnits(minorUnits)
+  const negative = minor < 0n
+  const abs = negative ? -minor : minor
+  const factor = 10n ** BigInt(minorUnits)
+  const signDisplay = options.signDisplay ?? 'auto'
+  const showPlus =
+    (signDisplay === 'always' && !negative) || (signDisplay === 'exceptZero' && minor > 0n)
+  return {
+    sign: negative ? '-' : showPlus ? '+' : '',
+    currency,
+    // Intl formats bigint exactly (no float conversion).
+    integer: integerFormatter.format(abs / factor),
+    fraction: minorUnits > 0 ? (abs % factor).toString().padStart(minorUnits, '0') : '',
+  }
 }

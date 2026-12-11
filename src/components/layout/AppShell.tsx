@@ -1,26 +1,24 @@
-import { CircleUserRound } from 'lucide-react'
 import { Link, Outlet } from 'react-router'
+import { Avatar } from '@/components/ui/Avatar'
+import { useCurrentUser } from '@/features/auth/useCurrentUser'
 
 /** Top-level layout for signed-in pages: header + page content. */
 export function AppShell() {
+  const user = useCurrentUser()
+
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-20 border-b border-border bg-bg/85 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-4xl items-center justify-between px-4">
-          <Link to="/" className="flex items-center gap-2 text-lg font-bold tracking-tight">
-            <span className="grid size-8 place-items-center rounded-xl bg-accent text-accent-fg">S</span>
-            Split It
+      <header className="sticky top-0 z-20 bg-bg/80 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-4">
+          <Link to="/" className="flex items-center gap-1 font-display text-xl font-extrabold tracking-tight">
+            split<span className="sticker bg-lime text-sm">it</span>
           </Link>
-          <Link
-            to="/profile"
-            aria-label="Profile"
-            className="grid size-10 place-items-center rounded-full text-muted hover:bg-surface-2 hover:text-text"
-          >
-            <CircleUserRound className="size-6" aria-hidden />
+          <Link to="/profile" aria-label="Profile" className="rounded-full transition hover:opacity-80">
+            <Avatar id={user.id} name={user.displayName} />
           </Link>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6">
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-2 pb-10">
         <Outlet />
       </main>
     </div>
