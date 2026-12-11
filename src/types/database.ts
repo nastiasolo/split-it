@@ -249,6 +249,16 @@ isOneToOne: false
               "destination": string,"end_date": string,"inviter_name": string,"member_count": number,"start_date": string,"status": string,"trip_id": string,"trip_name": string
             }[]
                            },
+"get_my_trip_summaries":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "expense_count": number,"my_net_minor": number,"total_minor": number,"trip_id": string
+            }[]
+                           },
+"get_trip_balances":
+{ Args: { "p_trip_id": string }; Returns: {
+              "net_minor": number,"owed_minor": number,"paid_minor": number,"user_id": string
+            }[]
+                           },
 "leave_trip":
 { Args: { "p_trip_id": string }; Returns: undefined
                            },

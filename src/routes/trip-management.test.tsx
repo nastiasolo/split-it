@@ -14,7 +14,7 @@ vi.mock('@/features/profile/api', () => ({
 vi.mock('@/features/trips/api', async () => {
   const { fixtureTripDetails, fixtureTrips } = await import('@/test/fixtures')
   return {
-    fetchTrips: vi.fn(async (userId: string) => fixtureTrips(userId)),
+    fetchTrips: vi.fn(async () => fixtureTrips()),
     fetchTripDetails: vi.fn(async (tripId: string) => fixtureTripDetails(tripId)),
     createTrip: vi.fn(),
     updateTrip: vi.fn(),

@@ -7,7 +7,7 @@
  * trip_members directly.
  */
 import { AppError, toAppError } from '@/lib/errors'
-import { computeBalances, simplifyDebts } from '@/lib/money'
+import { simplifyDebts } from '@/lib/money'
 import { getSupabase } from '@/lib/supabase'
 import type { TripDetails, TripStatus, TripSummary } from '@/types/domain'
 import {
@@ -17,9 +17,11 @@ import {
   compareExpensesNewestFirst,
   parseBigint,
   sortMembers,
+  toBalance,
   toExpense,
   toMember,
   toTrip,
+  type BalanceRow,
   type ExpenseRow,
   type MemberRow,
   type TripRow,
@@ -30,43 +32,41 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 interface TripListRow extends TripRow {
   trip_members: MemberRow[]
-  expenses: {
-    paid_by: string
-    base_amount_minor: string
-    expense_splits: { user_id: string; base_share_minor: string }[]
-  }[]
 }
 
-/** Every trip the current user belongs to, with totals and their own balance. */
-export async function fetchTrips(currentUserId: string): Promise<TripSummary[]> {
-  const { data, error } = await getSupabase()
-    .from('trips')
-    .select(
-      `${TRIP_COLUMNS}, trip_members(${MEMBER_COLUMNS}), ` +
-        'expenses(paid_by, base_amount_minor::text, expense_splits(user_id, base_share_minor::text))',
-    )
-    .is('expenses.deleted_at', null)
-    .order('start_date', { ascending: false })
-    .overrideTypes<TripListRow[], { merge: false }>()
-  if (error) throw toAppError(error)
+interface SummaryRow {
+  trip_id: string
+  expense_count: number
+  total_minor: string
+  my_net_minor: string
+}
 
-  return data.map((row) => {
-    let totalMinor = 0n
-    let myNetMinor = 0n
-    for (const e of row.expenses) {
-      const amount = parseBigint(e.base_amount_minor, 'base_amount_minor')
-      totalMinor += amount
-      if (e.paid_by === currentUserId) myNetMinor += amount
-      for (const s of e.expense_splits) {
-        if (s.user_id === currentUserId) myNetMinor -= parseBigint(s.base_share_minor, 'base_share_minor')
-      }
-    }
+/** Every trip the current user belongs to, with totals and their own balance (from the database). */
+export async function fetchTrips(): Promise<TripSummary[]> {
+  const supabase = getSupabase()
+  const [tripsRes, summariesRes] = await Promise.all([
+    supabase
+      .from('trips')
+      .select(`${TRIP_COLUMNS}, trip_members(${MEMBER_COLUMNS})`)
+      .order('start_date', { ascending: false })
+      .overrideTypes<TripListRow[], { merge: false }>(),
+    supabase
+      .rpc('get_my_trip_summaries')
+      .select('trip_id, expense_count, total_minor::text, my_net_minor::text')
+      .overrideTypes<SummaryRow[], { merge: false }>(),
+  ])
+  if (tripsRes.error) throw toAppError(tripsRes.error)
+  if (summariesRes.error) throw toAppError(summariesRes.error)
+
+  const summaries = new Map(summariesRes.data.map((r) => [r.trip_id, r]))
+  return tripsRes.data.map((row) => {
+    const summary = summaries.get(row.id)
     return {
       trip: toTrip(row),
       members: sortMembers(row.trip_members.map(toMember)),
-      totalMinor,
-      expenseCount: row.expenses.length,
-      myNetMinor,
+      totalMinor: summary ? parseBigint(summary.total_minor, 'total_minor') : 0n,
+      expenseCount: summary?.expense_count ?? 0,
+      myNetMinor: summary ? parseBigint(summary.my_net_minor, 'my_net_minor') : 0n,
     }
   })
 }
@@ -76,7 +76,7 @@ export async function fetchTripDetails(tripId: string): Promise<TripDetails> {
   if (!UUID_RE.test(tripId)) throw new AppError('not_found', NOT_FOUND_MESSAGE)
   const supabase = getSupabase()
 
-  const [tripRes, membersRes, expensesRes, historyRes] = await Promise.all([
+  const [tripRes, membersRes, expensesRes, historyRes, balancesRes] = await Promise.all([
     supabase.from('trips').select(TRIP_COLUMNS).eq('id', tripId).maybeSingle().overrideTypes<TripRow | null, { merge: false }>(),
     supabase.from('trip_members').select(MEMBER_COLUMNS).eq('trip_id', tripId).overrideTypes<MemberRow[], { merge: false }>(),
     supabase
@@ -87,24 +87,29 @@ export async function fetchTripDetails(tripId: string): Promise<TripDetails> {
       .overrideTypes<ExpenseRow[], { merge: false }>(),
     // Includes deleted expenses: the database locks the base currency once any expense existed.
     supabase.from('expenses').select('id', { count: 'exact', head: true }).eq('trip_id', tripId),
+    // Balances are calculated by the database from the stored rows.
+    supabase
+      .rpc('get_trip_balances', { p_trip_id: tripId })
+      .select('user_id, paid_minor::text, owed_minor::text, net_minor::text')
+      .overrideTypes<BalanceRow[], { merge: false }>(),
   ])
-  for (const res of [tripRes, membersRes, expensesRes, historyRes]) {
+  for (const res of [tripRes, membersRes, expensesRes, historyRes, balancesRes]) {
     if (res.error) throw toAppError(res.error)
   }
   if (!tripRes.data) throw new AppError('not_found', NOT_FOUND_MESSAGE)
 
   const members = sortMembers((membersRes.data ?? []).map(toMember))
   const expenses = (expensesRes.data ?? []).map(toExpense).sort(compareExpensesNewestFirst)
-  // Phase 7 moves this calculation into the database (get_trip_balances).
-  const balances = computeBalances(
-    members.map((m) => m.userId),
-    expenses,
-  )
+  const order = new Map(members.map((m, i) => [m.userId, i]))
+  const balances = (balancesRes.data ?? [])
+    .map(toBalance)
+    .sort((a, b) => (order.get(a.userId) ?? Infinity) - (order.get(b.userId) ?? Infinity))
   return {
     trip: toTrip(tripRes.data),
     members,
     expenses,
     balances,
+    // Suggested transfers are display-only, so they're worked out here from the database balances.
     transfers: simplifyDebts(balances),
     totalMinor: expenses.reduce((sum, e) => sum + e.baseAmountMinor, 0n),
     hasExpenseHistory: (historyRes.count ?? 0) > 0,

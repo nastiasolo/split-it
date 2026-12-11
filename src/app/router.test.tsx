@@ -12,7 +12,7 @@ vi.mock('@/features/profile/api', () => ({
 vi.mock('@/features/trips/api', async () => {
   const { fixtureTripDetails, fixtureTrips } = await import('@/test/fixtures')
   return {
-    fetchTrips: vi.fn(async (userId: string) => fixtureTrips(userId)),
+    fetchTrips: vi.fn(async () => fixtureTrips()),
     fetchTripDetails: vi.fn(async (tripId: string) => fixtureTripDetails(tripId)),
   }
 })
@@ -49,8 +49,18 @@ describe('app screens (fixture data)', () => {
     renderAt('/trips/t-thailand/balances')
     await screen.findByRole('heading', { name: 'Who owes what' })
     expect(screen.getAllByText('Owes')).toHaveLength(2)
-    expect(screen.getByText('You get back')).toBeInTheDocument()
+    expect(screen.getAllByText('You get back')).toHaveLength(2) // headline + Anna's own row
     expect(plain(screen.getByText('+DKK 2,176.31', { normalizer: plain }).textContent)).toBe('+DKK 2,176.31')
+  })
+
+  it('balances: copies a plain-text settle-up summary', async () => {
+    const user = userEvent.setup() // provides a clipboard stub
+    renderAt('/trips/t-thailand/balances')
+    await user.click(await screen.findByRole('button', { name: 'Copy summary' }))
+    expect(await screen.findByText('Copied')).toBeInTheDocument()
+    const text = await navigator.clipboard.readText()
+    expect(text).toContain('Thailand Winter — balances')
+    expect(text).toContain('• Maria Costa → Anna Larsen: DKK 1,684.69')
   })
 
   it('expense filters are stored in the URL', async () => {

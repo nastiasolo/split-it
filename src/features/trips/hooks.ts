@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useSignedInUser } from '@/features/auth/useAuth'
 import type { TripStatus } from '@/types/domain'
 import {
   createTrip,
@@ -23,8 +22,7 @@ export const tripKeys = {
 }
 
 export function useTrips() {
-  const user = useSignedInUser()
-  return useQuery({ queryKey: tripKeys.list, queryFn: () => fetchTrips(user.id) })
+  return useQuery({ queryKey: tripKeys.list, queryFn: () => fetchTrips() })
 }
 
 /** All data for one trip. Shared by every trip tab (cached, fetched once). */

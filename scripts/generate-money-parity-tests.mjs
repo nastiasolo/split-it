@@ -1,6 +1,7 @@
 /**
  * Generates supabase/tests/database/05_money_parity.test.sql from src/lib/money/test-vectors.json,
- * so the database's money functions are tested against EXACTLY the cases the TypeScript code is.
+ * so the database's money functions are tested against EXACTLY the cases the TypeScript code is:
+ * conversion, allocation, and balances (get_trip_balances / get_my_trip_summaries).
  * Run: node scripts/generate-money-parity-tests.mjs   (a Vitest check fails if the file is stale)
  */
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -16,7 +17,7 @@ export function generate(vectors) {
     '-- Do not edit by hand. Proves the SQL money maths matches src/lib/money exactly.',
     'begin;',
     '\\ir ../helpers/setup.psql',
-    `select plan(${vectors.convert.length + vectors.allocate.length});`,
+    `select plan(${vectors.convert.length + vectors.allocate.length + 2 * vectors.balances.length});`,
     '',
     '-- convert_minor (= convertMinor)',
   ]
@@ -35,8 +36,57 @@ export function generate(vectors) {
       `select is((select string_agg(key || '=' || amount, ',') from private.allocate(${v.total}, ${keyArr}, ${weightArr})), ${q(expected)}, ${q(`allocate: ${v.name}`)});`,
     )
   }
+  lines.push('', ...balanceLines(vectors.balances))
   lines.push('', 'select * from finish();', 'rollback;', '')
   return lines.join('\n')
+}
+
+/** Deterministic test ids: user "anna" → …-0000000000NN, trip N → …-1000000000NN. */
+const hex = (n) => n.toString(16).padStart(12, '0')
+const userId = (index) => `00000000-0000-4000-8000-${hex(index + 1)}`
+const tripId = (index) => `00000000-0000-4000-9000-${hex(index + 1)}`
+const expenseId = (trip, index) => `00000000-0000-4000-a${String(trip).padStart(3, '0')}-${hex(index + 1)}`
+
+function balanceLines(cases) {
+  const names = [...new Set(cases.flatMap((c) => c.members))]
+  const id = (name) => userId(names.indexOf(name))
+  const nameMap = `(values ${names.map((n) => `(${q(id(n))}::uuid, ${q(n)})`).join(', ')}) as n(id, name)`
+  const lines = ['-- balances (= computeBalances); data inserted directly, queried as a member']
+  for (const n of names) lines.push(`select tests.create_user(${q(`${n}@vectors.test`)}, ${q(id(n))});`)
+
+  cases.forEach((c, t) => {
+    const trip = tripId(t)
+    const [owner, ...others] = c.members
+    lines.push('', `-- ${c.name}`)
+    lines.push(
+      `insert into public.trips (id, name, start_date, end_date, base_currency, created_by) values (${q(trip)}, ${q(`Vector ${t + 1}`)}, '2026-01-01', '2026-01-02', 'DKK', ${q(id(owner))});`,
+    )
+    if (others.length > 0) {
+      lines.push(`insert into public.trip_members (trip_id, user_id) values ${others.map((m) => `(${q(trip)}, ${q(id(m))})`).join(', ')};`)
+    }
+    c.expenses.forEach((e, i) => {
+      const exp = expenseId(t, i)
+      const deleted = e.deleted ? `now(), ${q(id(owner))}` : 'null, null'
+      lines.push(
+        `insert into public.expenses (id, trip_id, paid_by, amount_minor, currency, exchange_rate, rate_source, base_currency, base_amount_minor, split_method, expense_date, created_by, deleted_at, deleted_by) values (${q(exp)}, ${q(trip)}, ${q(id(e.paidBy))}, ${e.amount}, 'DKK', 1, 'same', 'DKK', ${e.amount}, 'custom', '2026-01-01', ${q(id(e.paidBy))}, ${deleted});`,
+      )
+      const splits = Object.entries(e.shares).map(([m, share]) => `(${q(exp)}, ${q(trip)}, ${q(id(m))}, ${share}, ${share})`)
+      lines.push(`insert into public.expense_splits (expense_id, trip_id, user_id, share_minor, base_share_minor) values ${splits.join(', ')};`)
+    })
+    const expected = Object.keys(c.expected)
+      .sort()
+      .map((m) => `${m}=${c.expected[m].join('/')}`)
+      .join(',')
+    lines.push(`select tests.authenticate_as(${q(id(owner))});`)
+    lines.push(
+      `select is((select string_agg(n.name || '=' || b.paid_minor || '/' || b.owed_minor || '/' || b.net_minor, ',' order by n.name) from public.get_trip_balances(${q(trip)}) b join ${nameMap} on n.id = b.user_id), ${q(expected)}, ${q(`balances: ${c.name}`)});`,
+    )
+    lines.push(
+      `select is((select my_net_minor::text from public.get_my_trip_summaries() where trip_id = ${q(trip)}), ${q(c.expected[owner][2])}, ${q(`my summary: ${c.name}`)});`,
+    )
+    lines.push('select tests.clear_authentication();')
+  })
+  return lines
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

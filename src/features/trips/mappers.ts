@@ -6,7 +6,17 @@
  * Here they become real `bigint`s; anything malformed throws instead of guessing.
  */
 import { EXPENSE_CATEGORIES } from '@/types/domain'
-import type { Expense, ExpenseCategory, MemberRole, RateSource, SplitMethod, Trip, TripMember, TripStatus } from '@/types/domain'
+import type {
+  Expense,
+  ExpenseCategory,
+  MemberBalance,
+  MemberRole,
+  RateSource,
+  SplitMethod,
+  Trip,
+  TripMember,
+  TripStatus,
+} from '@/types/domain'
 
 /** Columns for Trip, in select() syntax. */
 export const TRIP_COLUMNS = 'id, name, destination, start_date, end_date, base_currency, status, created_by, created_at'
@@ -65,6 +75,23 @@ export interface ExpenseRow {
   version: number
   deleted_at: string | null
   expense_splits: SplitRow[]
+}
+
+/** A row of get_trip_balances (money selected as text). */
+export interface BalanceRow {
+  user_id: string
+  paid_minor: string
+  owed_minor: string
+  net_minor: string
+}
+
+export function toBalance(row: BalanceRow): MemberBalance {
+  return {
+    userId: row.user_id,
+    paidMinor: parseBigint(row.paid_minor, 'paid_minor'),
+    owedMinor: parseBigint(row.owed_minor, 'owed_minor'),
+    netMinor: parseBigint(row.net_minor, 'net_minor'),
+  }
 }
 
 /** Parses an integer string from the database. Rejects anything that isn't a plain integer. */

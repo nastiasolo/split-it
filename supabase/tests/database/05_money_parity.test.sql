@@ -2,7 +2,7 @@
 -- Do not edit by hand. Proves the SQL money maths matches src/lib/money exactly.
 begin;
 \ir ../helpers/setup.psql
-select plan(20);
+select plan(32);
 
 -- convert_minor (= convertMinor)
 select is(private.convert_minor(1500000, 2, 2, 0.1950::numeric)::text, '292500', 'convert: THB to DKK (spec example: 15,000 THB hotel)');
@@ -27,6 +27,76 @@ select is((select string_agg(key || '=' || amount, ',') from private.allocate(10
 select is((select string_agg(key || '=' || amount, ',') from private.allocate(10, array['a', 'b', 'c', 'd']::text[], array[0, 1, 1, 1]::bigint[])), 'a=0,b=4,c=3,d=3', 'allocate: zero weight never receives leftovers');
 select is((select string_agg(key || '=' || amount, ',') from private.allocate(0, array['a', 'b']::text[], array[1, 1]::bigint[])), 'a=0,b=0', 'allocate: zero total');
 select is((select string_agg(key || '=' || amount, ',') from private.allocate(123456789012338765, array['x', 'y']::text[], array[99999999999998, 1]::bigint[])), 'x=123456789012337530,y=1235', 'allocate: total far beyond 2^53');
+
+-- balances (= computeBalances); data inserted directly, queried as a member
+select tests.create_user('anna@vectors.test', '00000000-0000-4000-8000-000000000001');
+select tests.create_user('peter@vectors.test', '00000000-0000-4000-8000-000000000002');
+select tests.create_user('maria@vectors.test', '00000000-0000-4000-8000-000000000003');
+select tests.create_user('jonas@vectors.test', '00000000-0000-4000-8000-000000000004');
+
+-- spec example: Anna paid 1,200, Peter 300, Maria 0; 500 each
+insert into public.trips (id, name, start_date, end_date, base_currency, created_by) values ('00000000-0000-4000-9000-000000000001', 'Vector 1', '2026-01-01', '2026-01-02', 'DKK', '00000000-0000-4000-8000-000000000001');
+insert into public.trip_members (trip_id, user_id) values ('00000000-0000-4000-9000-000000000001', '00000000-0000-4000-8000-000000000002'), ('00000000-0000-4000-9000-000000000001', '00000000-0000-4000-8000-000000000003');
+insert into public.expenses (id, trip_id, paid_by, amount_minor, currency, exchange_rate, rate_source, base_currency, base_amount_minor, split_method, expense_date, created_by, deleted_at, deleted_by) values ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-9000-000000000001', '00000000-0000-4000-8000-000000000001', 120000, 'DKK', 1, 'same', 'DKK', 120000, 'custom', '2026-01-01', '00000000-0000-4000-8000-000000000001', null, null);
+insert into public.expense_splits (expense_id, trip_id, user_id, share_minor, base_share_minor) values ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-9000-000000000001', '00000000-0000-4000-8000-000000000001', 40000, 40000), ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-9000-000000000001', '00000000-0000-4000-8000-000000000002', 40000, 40000), ('00000000-0000-4000-a000-000000000001', '00000000-0000-4000-9000-000000000001', '00000000-0000-4000-8000-000000000003', 40000, 40000);
+insert into public.expenses (id, trip_id, paid_by, amount_minor, currency, exchange_rate, rate_source, base_currency, base_amount_minor, split_method, expense_date, created_by, deleted_at, deleted_by) values ('00000000-0000-4000-a000-000000000002', '00000000-0000-4000-9000-000000000001', '00000000-0000-4000-8000-000000000002', 30000, 'DKK', 1, 'same', 'DKK', 30000, 'custom', '2026-01-01', '00000000-0000-4000-8000-000000000002', null, null);
+insert into public.expense_splits (expense_id, trip_id, user_id, share_minor, base_share_minor) values ('00000000-0000-4000-a000-000000000002', '00000000-0000-4000-9000-000000000001', '00000000-0000-4000-8000-000000000001', 10000, 10000), ('00000000-0000-4000-a000-000000000002', '00000000-0000-4000-9000-000000000001', '00000000-0000-4000-8000-000000000002', 10000, 10000), ('00000000-0000-4000-a000-000000000002', '00000000-0000-4000-9000-000000000001', '00000000-0000-4000-8000-000000000003', 10000, 10000);
+select tests.authenticate_as('00000000-0000-4000-8000-000000000001');
+select is((select string_agg(n.name || '=' || b.paid_minor || '/' || b.owed_minor || '/' || b.net_minor, ',' order by n.name) from public.get_trip_balances('00000000-0000-4000-9000-000000000001') b join (values ('00000000-0000-4000-8000-000000000001'::uuid, 'anna'), ('00000000-0000-4000-8000-000000000002'::uuid, 'peter'), ('00000000-0000-4000-8000-000000000003'::uuid, 'maria'), ('00000000-0000-4000-8000-000000000004'::uuid, 'jonas')) as n(id, name) on n.id = b.user_id), 'anna=120000/50000/70000,maria=0/50000/-50000,peter=30000/50000/-20000', 'balances: spec example: Anna paid 1,200, Peter 300, Maria 0; 500 each');
+select is((select my_net_minor::text from public.get_my_trip_summaries() where trip_id = '00000000-0000-4000-9000-000000000001'), '70000', 'my summary: spec example: Anna paid 1,200, Peter 300, Maria 0; 500 each');
+select tests.clear_authentication();
+
+-- deleted expenses don't count
+insert into public.trips (id, name, start_date, end_date, base_currency, created_by) values ('00000000-0000-4000-9000-000000000002', 'Vector 2', '2026-01-01', '2026-01-02', 'DKK', '00000000-0000-4000-8000-000000000001');
+insert into public.trip_members (trip_id, user_id) values ('00000000-0000-4000-9000-000000000002', '00000000-0000-4000-8000-000000000002');
+insert into public.expenses (id, trip_id, paid_by, amount_minor, currency, exchange_rate, rate_source, base_currency, base_amount_minor, split_method, expense_date, created_by, deleted_at, deleted_by) values ('00000000-0000-4000-a001-000000000001', '00000000-0000-4000-9000-000000000002', '00000000-0000-4000-8000-000000000001', 10000, 'DKK', 1, 'same', 'DKK', 10000, 'custom', '2026-01-01', '00000000-0000-4000-8000-000000000001', null, null);
+insert into public.expense_splits (expense_id, trip_id, user_id, share_minor, base_share_minor) values ('00000000-0000-4000-a001-000000000001', '00000000-0000-4000-9000-000000000002', '00000000-0000-4000-8000-000000000001', 5000, 5000), ('00000000-0000-4000-a001-000000000001', '00000000-0000-4000-9000-000000000002', '00000000-0000-4000-8000-000000000002', 5000, 5000);
+insert into public.expenses (id, trip_id, paid_by, amount_minor, currency, exchange_rate, rate_source, base_currency, base_amount_minor, split_method, expense_date, created_by, deleted_at, deleted_by) values ('00000000-0000-4000-a001-000000000002', '00000000-0000-4000-9000-000000000002', '00000000-0000-4000-8000-000000000002', 99999, 'DKK', 1, 'same', 'DKK', 99999, 'custom', '2026-01-01', '00000000-0000-4000-8000-000000000002', now(), '00000000-0000-4000-8000-000000000001');
+insert into public.expense_splits (expense_id, trip_id, user_id, share_minor, base_share_minor) values ('00000000-0000-4000-a001-000000000002', '00000000-0000-4000-9000-000000000002', '00000000-0000-4000-8000-000000000001', 99999, 99999);
+select tests.authenticate_as('00000000-0000-4000-8000-000000000001');
+select is((select string_agg(n.name || '=' || b.paid_minor || '/' || b.owed_minor || '/' || b.net_minor, ',' order by n.name) from public.get_trip_balances('00000000-0000-4000-9000-000000000002') b join (values ('00000000-0000-4000-8000-000000000001'::uuid, 'anna'), ('00000000-0000-4000-8000-000000000002'::uuid, 'peter'), ('00000000-0000-4000-8000-000000000003'::uuid, 'maria'), ('00000000-0000-4000-8000-000000000004'::uuid, 'jonas')) as n(id, name) on n.id = b.user_id), 'anna=10000/5000/5000,peter=0/5000/-5000', 'balances: deleted expenses don''t count');
+select is((select my_net_minor::text from public.get_my_trip_summaries() where trip_id = '00000000-0000-4000-9000-000000000002'), '5000', 'my summary: deleted expenses don''t count');
+select tests.clear_authentication();
+
+-- members without expenses show zero
+insert into public.trips (id, name, start_date, end_date, base_currency, created_by) values ('00000000-0000-4000-9000-000000000003', 'Vector 3', '2026-01-01', '2026-01-02', 'DKK', '00000000-0000-4000-8000-000000000001');
+insert into public.trip_members (trip_id, user_id) values ('00000000-0000-4000-9000-000000000003', '00000000-0000-4000-8000-000000000002'), ('00000000-0000-4000-9000-000000000003', '00000000-0000-4000-8000-000000000004');
+insert into public.expenses (id, trip_id, paid_by, amount_minor, currency, exchange_rate, rate_source, base_currency, base_amount_minor, split_method, expense_date, created_by, deleted_at, deleted_by) values ('00000000-0000-4000-a002-000000000001', '00000000-0000-4000-9000-000000000003', '00000000-0000-4000-8000-000000000001', 1000, 'DKK', 1, 'same', 'DKK', 1000, 'custom', '2026-01-01', '00000000-0000-4000-8000-000000000001', null, null);
+insert into public.expense_splits (expense_id, trip_id, user_id, share_minor, base_share_minor) values ('00000000-0000-4000-a002-000000000001', '00000000-0000-4000-9000-000000000003', '00000000-0000-4000-8000-000000000001', 500, 500), ('00000000-0000-4000-a002-000000000001', '00000000-0000-4000-9000-000000000003', '00000000-0000-4000-8000-000000000002', 500, 500);
+select tests.authenticate_as('00000000-0000-4000-8000-000000000001');
+select is((select string_agg(n.name || '=' || b.paid_minor || '/' || b.owed_minor || '/' || b.net_minor, ',' order by n.name) from public.get_trip_balances('00000000-0000-4000-9000-000000000003') b join (values ('00000000-0000-4000-8000-000000000001'::uuid, 'anna'), ('00000000-0000-4000-8000-000000000002'::uuid, 'peter'), ('00000000-0000-4000-8000-000000000003'::uuid, 'maria'), ('00000000-0000-4000-8000-000000000004'::uuid, 'jonas')) as n(id, name) on n.id = b.user_id), 'anna=1000/500/500,jonas=0/0/0,peter=0/500/-500', 'balances: members without expenses show zero');
+select is((select my_net_minor::text from public.get_my_trip_summaries() where trip_id = '00000000-0000-4000-9000-000000000003'), '500', 'my summary: members without expenses show zero');
+select tests.clear_authentication();
+
+-- no expenses: everyone settled
+insert into public.trips (id, name, start_date, end_date, base_currency, created_by) values ('00000000-0000-4000-9000-000000000004', 'Vector 4', '2026-01-01', '2026-01-02', 'DKK', '00000000-0000-4000-8000-000000000001');
+insert into public.trip_members (trip_id, user_id) values ('00000000-0000-4000-9000-000000000004', '00000000-0000-4000-8000-000000000002');
+select tests.authenticate_as('00000000-0000-4000-8000-000000000001');
+select is((select string_agg(n.name || '=' || b.paid_minor || '/' || b.owed_minor || '/' || b.net_minor, ',' order by n.name) from public.get_trip_balances('00000000-0000-4000-9000-000000000004') b join (values ('00000000-0000-4000-8000-000000000001'::uuid, 'anna'), ('00000000-0000-4000-8000-000000000002'::uuid, 'peter'), ('00000000-0000-4000-8000-000000000003'::uuid, 'maria'), ('00000000-0000-4000-8000-000000000004'::uuid, 'jonas')) as n(id, name) on n.id = b.user_id), 'anna=0/0/0,peter=0/0/0', 'balances: no expenses: everyone settled');
+select is((select my_net_minor::text from public.get_my_trip_summaries() where trip_id = '00000000-0000-4000-9000-000000000004'), '0', 'my summary: no expenses: everyone settled');
+select tests.clear_authentication();
+
+-- payer outside the split; equal debts settled in user order
+insert into public.trips (id, name, start_date, end_date, base_currency, created_by) values ('00000000-0000-4000-9000-000000000005', 'Vector 5', '2026-01-01', '2026-01-02', 'DKK', '00000000-0000-4000-8000-000000000001');
+insert into public.trip_members (trip_id, user_id) values ('00000000-0000-4000-9000-000000000005', '00000000-0000-4000-8000-000000000002'), ('00000000-0000-4000-9000-000000000005', '00000000-0000-4000-8000-000000000003');
+insert into public.expenses (id, trip_id, paid_by, amount_minor, currency, exchange_rate, rate_source, base_currency, base_amount_minor, split_method, expense_date, created_by, deleted_at, deleted_by) values ('00000000-0000-4000-a004-000000000001', '00000000-0000-4000-9000-000000000005', '00000000-0000-4000-8000-000000000001', 9000, 'DKK', 1, 'same', 'DKK', 9000, 'custom', '2026-01-01', '00000000-0000-4000-8000-000000000001', null, null);
+insert into public.expense_splits (expense_id, trip_id, user_id, share_minor, base_share_minor) values ('00000000-0000-4000-a004-000000000001', '00000000-0000-4000-9000-000000000005', '00000000-0000-4000-8000-000000000002', 4500, 4500), ('00000000-0000-4000-a004-000000000001', '00000000-0000-4000-9000-000000000005', '00000000-0000-4000-8000-000000000003', 4500, 4500);
+select tests.authenticate_as('00000000-0000-4000-8000-000000000001');
+select is((select string_agg(n.name || '=' || b.paid_minor || '/' || b.owed_minor || '/' || b.net_minor, ',' order by n.name) from public.get_trip_balances('00000000-0000-4000-9000-000000000005') b join (values ('00000000-0000-4000-8000-000000000001'::uuid, 'anna'), ('00000000-0000-4000-8000-000000000002'::uuid, 'peter'), ('00000000-0000-4000-8000-000000000003'::uuid, 'maria'), ('00000000-0000-4000-8000-000000000004'::uuid, 'jonas')) as n(id, name) on n.id = b.user_id), 'anna=9000/0/9000,maria=0/4500/-4500,peter=0/4500/-4500', 'balances: payer outside the split; equal debts settled in user order');
+select is((select my_net_minor::text from public.get_my_trip_summaries() where trip_id = '00000000-0000-4000-9000-000000000005'), '9000', 'my summary: payer outside the split; equal debts settled in user order');
+select tests.clear_authentication();
+
+-- debt chain collapses to one transfer
+insert into public.trips (id, name, start_date, end_date, base_currency, created_by) values ('00000000-0000-4000-9000-000000000006', 'Vector 6', '2026-01-01', '2026-01-02', 'DKK', '00000000-0000-4000-8000-000000000001');
+insert into public.trip_members (trip_id, user_id) values ('00000000-0000-4000-9000-000000000006', '00000000-0000-4000-8000-000000000002'), ('00000000-0000-4000-9000-000000000006', '00000000-0000-4000-8000-000000000003');
+insert into public.expenses (id, trip_id, paid_by, amount_minor, currency, exchange_rate, rate_source, base_currency, base_amount_minor, split_method, expense_date, created_by, deleted_at, deleted_by) values ('00000000-0000-4000-a005-000000000001', '00000000-0000-4000-9000-000000000006', '00000000-0000-4000-8000-000000000002', 1000, 'DKK', 1, 'same', 'DKK', 1000, 'custom', '2026-01-01', '00000000-0000-4000-8000-000000000002', null, null);
+insert into public.expense_splits (expense_id, trip_id, user_id, share_minor, base_share_minor) values ('00000000-0000-4000-a005-000000000001', '00000000-0000-4000-9000-000000000006', '00000000-0000-4000-8000-000000000001', 1000, 1000);
+insert into public.expenses (id, trip_id, paid_by, amount_minor, currency, exchange_rate, rate_source, base_currency, base_amount_minor, split_method, expense_date, created_by, deleted_at, deleted_by) values ('00000000-0000-4000-a005-000000000002', '00000000-0000-4000-9000-000000000006', '00000000-0000-4000-8000-000000000003', 1000, 'DKK', 1, 'same', 'DKK', 1000, 'custom', '2026-01-01', '00000000-0000-4000-8000-000000000003', null, null);
+insert into public.expense_splits (expense_id, trip_id, user_id, share_minor, base_share_minor) values ('00000000-0000-4000-a005-000000000002', '00000000-0000-4000-9000-000000000006', '00000000-0000-4000-8000-000000000002', 1000, 1000);
+select tests.authenticate_as('00000000-0000-4000-8000-000000000001');
+select is((select string_agg(n.name || '=' || b.paid_minor || '/' || b.owed_minor || '/' || b.net_minor, ',' order by n.name) from public.get_trip_balances('00000000-0000-4000-9000-000000000006') b join (values ('00000000-0000-4000-8000-000000000001'::uuid, 'anna'), ('00000000-0000-4000-8000-000000000002'::uuid, 'peter'), ('00000000-0000-4000-8000-000000000003'::uuid, 'maria'), ('00000000-0000-4000-8000-000000000004'::uuid, 'jonas')) as n(id, name) on n.id = b.user_id), 'anna=0/1000/-1000,maria=1000/0/1000,peter=1000/1000/0', 'balances: debt chain collapses to one transfer');
+select is((select my_net_minor::text from public.get_my_trip_summaries() where trip_id = '00000000-0000-4000-9000-000000000006'), '-1000', 'my summary: debt chain collapses to one transfer');
+select tests.clear_authentication();
 
 select * from finish();
 rollback;

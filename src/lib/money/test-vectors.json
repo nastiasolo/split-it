@@ -1,5 +1,5 @@
 {
-  "_comment": "Shared money test cases. Used by Vitest now and by the pgTAP database tests in Phases 6-7, so TypeScript and SQL must produce identical results. Integers are strings (JSON has no bigint).",
+  "_comment": "Shared money test cases, run by Vitest and by the pgTAP database tests (scripts/generate-money-parity-tests.mjs), so TypeScript and SQL must produce identical results. Integers are strings (JSON has no bigint).",
   "convert": [
     { "name": "THB to DKK (spec example: 15,000 THB hotel)", "amount": "1500000", "fromUnits": 2, "toUnits": 2, "rate": "0.1950", "expected": "292500" },
     { "name": "EUR to DKK (300 EUR flights)", "amount": "30000", "fromUnits": 2, "toUnits": 2, "rate": "7.46", "expected": "223800" },
@@ -23,5 +23,58 @@
     { "name": "zero weight never receives leftovers", "total": "10", "weights": { "a": "0", "b": "1", "c": "1", "d": "1" }, "expected": { "a": "0", "b": "4", "c": "3", "d": "3" } },
     { "name": "zero total", "total": "0", "weights": { "a": "1", "b": "1" }, "expected": { "a": "0", "b": "0" } },
     { "name": "total far beyond 2^53", "total": "123456789012338765", "weights": { "x": "99999999999998", "y": "1" }, "expected": { "x": "123456789012337530", "y": "1235" } }
+  ],
+  "balances": [
+    {
+      "name": "spec example: Anna paid 1,200, Peter 300, Maria 0; 500 each",
+      "members": ["anna", "peter", "maria"],
+      "expenses": [
+        { "paidBy": "anna", "amount": "120000", "shares": { "anna": "40000", "peter": "40000", "maria": "40000" } },
+        { "paidBy": "peter", "amount": "30000", "shares": { "anna": "10000", "peter": "10000", "maria": "10000" } }
+      ],
+      "expected": { "anna": ["120000", "50000", "70000"], "peter": ["30000", "50000", "-20000"], "maria": ["0", "50000", "-50000"] },
+      "transfers": [["maria", "anna", "50000"], ["peter", "anna", "20000"]]
+    },
+    {
+      "name": "deleted expenses don't count",
+      "members": ["anna", "peter"],
+      "expenses": [
+        { "paidBy": "anna", "amount": "10000", "shares": { "anna": "5000", "peter": "5000" } },
+        { "paidBy": "peter", "amount": "99999", "shares": { "anna": "99999" }, "deleted": true }
+      ],
+      "expected": { "anna": ["10000", "5000", "5000"], "peter": ["0", "5000", "-5000"] },
+      "transfers": [["peter", "anna", "5000"]]
+    },
+    {
+      "name": "members without expenses show zero",
+      "members": ["anna", "peter", "jonas"],
+      "expenses": [{ "paidBy": "anna", "amount": "1000", "shares": { "anna": "500", "peter": "500" } }],
+      "expected": { "anna": ["1000", "500", "500"], "peter": ["0", "500", "-500"], "jonas": ["0", "0", "0"] },
+      "transfers": [["peter", "anna", "500"]]
+    },
+    {
+      "name": "no expenses: everyone settled",
+      "members": ["anna", "peter"],
+      "expenses": [],
+      "expected": { "anna": ["0", "0", "0"], "peter": ["0", "0", "0"] },
+      "transfers": []
+    },
+    {
+      "name": "payer outside the split; equal debts settled in user order",
+      "members": ["anna", "peter", "maria"],
+      "expenses": [{ "paidBy": "anna", "amount": "9000", "shares": { "peter": "4500", "maria": "4500" } }],
+      "expected": { "anna": ["9000", "0", "9000"], "peter": ["0", "4500", "-4500"], "maria": ["0", "4500", "-4500"] },
+      "transfers": [["maria", "anna", "4500"], ["peter", "anna", "4500"]]
+    },
+    {
+      "name": "debt chain collapses to one transfer",
+      "members": ["anna", "peter", "maria"],
+      "expenses": [
+        { "paidBy": "peter", "amount": "1000", "shares": { "anna": "1000" } },
+        { "paidBy": "maria", "amount": "1000", "shares": { "peter": "1000" } }
+      ],
+      "expected": { "anna": ["0", "1000", "-1000"], "peter": ["1000", "1000", "0"], "maria": ["1000", "0", "1000"] },
+      "transfers": [["anna", "maria", "1000"]]
+    }
   ]
 }
