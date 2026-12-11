@@ -270,7 +270,7 @@ paid  = Σ base_amount_minor      of expenses they paid
 owed  = Σ base_share_minor       of their splits
 net   = paid − owed      (> 0 receives, < 0 owes)
 ```
-Your example: Anna 1200−500 = **+700**, Peter 300−500 = **+200**, Maria 0−500 = **−900**. Σ = 0 ✔.
+Your example (Anna paid 1,200, Peter 300, Maria 0; 500 each): Anna 1200−500 = **+700**, Peter 300−500 = **−200**, Maria 0−500 = **−500**. Σ = 0 ✔. *(Corrected in Phase 3b: the original spec and an earlier draft of this plan said Peter +200 / Maria −900, which doesn't follow from those payments.)*
 Soft-deleted expenses are excluded.
 
 ### 3.5 Debt simplification

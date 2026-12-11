@@ -4,26 +4,11 @@
  * the function signatures (and therefore all pages) stay the same.
  */
 import { AppError } from '@/lib/errors'
-import { MOCK_CURRENT_USER, MOCK_EXPENSES, MOCK_MEMBERS, MOCK_TRANSFERS, MOCK_TRIPS } from '@/mocks/data'
-import type { Expense, MemberBalance, TripDetails, TripMember, TripSummary } from '@/types/domain'
+import { computeBalances, simplifyDebts } from '@/lib/money'
+import { MOCK_CURRENT_USER, MOCK_EXPENSES, MOCK_MEMBERS, MOCK_TRIPS } from '@/mocks/data'
+import type { TripDetails, TripSummary } from '@/types/domain'
 
 const delay = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
-/**
- * Plain sums for the mock layer. In Phase 7 balances come from the database
- * (`get_trip_balances`), computed from stored records.
- */
-function sumBalances(members: TripMember[], expenses: Expense[]): MemberBalance[] {
-  return members.map(({ userId }) => {
-    let paidMinor = 0n
-    let owedMinor = 0n
-    for (const e of expenses) {
-      if (e.paidBy === userId) paidMinor += e.baseAmountMinor
-      for (const s of e.splits) if (s.userId === userId) owedMinor += s.baseShareMinor
-    }
-    return { userId, paidMinor, owedMinor, netMinor: paidMinor - owedMinor }
-  })
-}
 
 function buildDetails(tripId: string): TripDetails {
   const trip = MOCK_TRIPS.find((t) => t.id === tripId)
@@ -35,12 +20,17 @@ function buildDetails(tripId: string): TripDetails {
   const expenses = MOCK_EXPENSES.filter((e) => e.tripId === tripId).sort((a, b) =>
     b.expenseDate.localeCompare(a.expenseDate),
   )
+  // Phase 7: balances come from the database (`get_trip_balances`) instead.
+  const balances = computeBalances(
+    members.map((m) => m.userId),
+    expenses,
+  )
   return {
     trip,
     members,
     expenses,
-    balances: sumBalances(members, expenses),
-    transfers: MOCK_TRANSFERS[tripId] ?? [],
+    balances,
+    transfers: simplifyDebts(balances),
     totalMinor: expenses.reduce((sum, e) => sum + e.baseAmountMinor, 0n),
   }
 }

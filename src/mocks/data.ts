@@ -6,7 +6,7 @@
  * converted amount, and balances in each trip sum to exactly zero
  * (verified in data.test.ts).
  */
-import type { CurrentUser, Expense, ExpenseCategory, Trip, TripMember, Transfer } from '@/types/domain'
+import type { CurrentUser, Expense, ExpenseCategory, Trip, TripMember } from '@/types/domain'
 
 const ANNA = 'u-anna'
 const JONAS = 'u-jonas'
@@ -168,17 +168,3 @@ export const MOCK_EXPENSES: Expense[] = [
     shares: [[ANNA, 92000n, 27140n], [PETER, 92000n, 27140n]],
   }),
 ]
-
-/**
- * Suggested transfers, worked out by hand with the greedy algorithm from the plan.
- * TODO(Phase 3b): replace with the real `simplifyDebts()` from lib/money.
- */
-export const MOCK_TRANSFERS: Record<string, Transfer[]> = {
-  't-thailand': [
-    { fromUserId: MARIA, toUserId: ANNA, amountMinor: 168469n },
-    { fromUserId: JONAS, toUserId: ANNA, amountMinor: 49162n },
-    { fromUserId: JONAS, toUserId: PETER, amountMinor: 35832n },
-  ],
-  't-italy': [],
-  't-prague': [{ fromUserId: ANNA, toUserId: PETER, amountMinor: 61360n }],
-}

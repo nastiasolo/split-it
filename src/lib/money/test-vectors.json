@@ -1,0 +1,25 @@
+{
+  "_comment": "Shared money test cases. Used by Vitest now and by the pgTAP database tests in Phases 6-7, so TypeScript and SQL must produce identical results. Integers are strings (JSON has no bigint).",
+  "convert": [
+    { "name": "THB to DKK (spec example: 15,000 THB hotel)", "amount": "1500000", "fromUnits": 2, "toUnits": 2, "rate": "0.1950", "expected": "292500" },
+    { "name": "EUR to DKK (300 EUR flights)", "amount": "30000", "fromUnits": 2, "toUnits": 2, "rate": "7.46", "expected": "223800" },
+    { "name": "same currency", "amount": "50000", "fromUnits": 2, "toUnits": 2, "rate": "1", "expected": "50000" },
+    { "name": "JPY (0 decimals) to DKK", "amount": "3000", "fromUnits": 0, "toUnits": 2, "rate": "0.0450", "expected": "13500" },
+    { "name": "DKK to JPY (to 0 decimals)", "amount": "10050", "fromUnits": 2, "toUnits": 0, "rate": "22.2", "expected": "2231" },
+    { "name": "KWD (3 decimals) to EUR", "amount": "1234", "fromUnits": 3, "toUnits": 2, "rate": "2.9876543210", "expected": "369" },
+    { "name": "exact half rounds up", "amount": "10", "fromUnits": 2, "toUnits": 2, "rate": "0.05", "expected": "1" },
+    { "name": "just below half rounds down", "amount": "10", "fromUnits": 2, "toUnits": 2, "rate": "0.0499999999", "expected": "0" },
+    { "name": "large amount stays exact", "amount": "99999999999999", "fromUnits": 2, "toUnits": 2, "rate": "7.4612345678", "expected": "746123456779993" },
+    { "name": "smallest rate", "amount": "1000000000000", "fromUnits": 2, "toUnits": 2, "rate": "0.0000000001", "expected": "100" }
+  ],
+  "allocate": [
+    { "name": "equal, divides evenly", "total": "150000", "weights": { "a": "1", "b": "1", "c": "1" }, "expected": { "a": "50000", "b": "50000", "c": "50000" } },
+    { "name": "equal, 100.00 / 3", "total": "10000", "weights": { "a": "1", "b": "1", "c": "1" }, "expected": { "a": "3334", "b": "3333", "c": "3333" } },
+    { "name": "equal, 0.02 / 3", "total": "2", "weights": { "a": "1", "b": "1", "c": "1" }, "expected": { "a": "1", "b": "1", "c": "0" } },
+    { "name": "equal, leftover by key not input order", "total": "8775", "weights": { "peter": "1", "anna": "1", "maria": "1", "jonas": "1" }, "expected": { "peter": "2193", "anna": "2194", "maria": "2194", "jonas": "2194" } },
+    { "name": "proportional, exact", "total": "124800", "weights": { "a": "160000", "b": "320000", "c": "160000" }, "expected": { "a": "31200", "b": "62400", "c": "31200" } },
+    { "name": "proportional, largest remainder wins", "total": "100", "weights": { "a": "1", "b": "2", "c": "3" }, "expected": { "a": "17", "b": "33", "c": "50" } },
+    { "name": "zero weight never receives leftovers", "total": "10", "weights": { "a": "0", "b": "1", "c": "1", "d": "1" }, "expected": { "a": "0", "b": "4", "c": "3", "d": "3" } },
+    { "name": "zero total", "total": "0", "weights": { "a": "1", "b": "1" }, "expected": { "a": "0", "b": "0" } }
+  ]
+}
