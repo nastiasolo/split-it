@@ -1,0 +1,12 @@
+-- Live updates: publish changes on these tables to Supabase Realtime.
+--
+-- Realtime checks every change against the subscriber's own SELECT policies (RLS), so people
+-- only receive changes for trips they can already read. The app treats each change purely as
+-- a "something changed, refetch" signal; data is always re-read through the normal queries.
+--
+-- Deliberately NOT published:
+--   profiles          – contains email addresses (column-protected, must never stream out)
+--   trip_invitations  – owner-only, and holds token hashes
+--   expense_splits / expense_audit_log – always written together with an expenses row change
+--     (every edit and delete bumps expenses.version), so expenses alone is enough.
+alter publication supabase_realtime add table public.trips, public.trip_members, public.expenses;

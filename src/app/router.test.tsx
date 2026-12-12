@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { renderApp, signedOut } from '@/test/render'
@@ -41,7 +41,8 @@ describe('app screens (fixture data)', () => {
 
     const nav = screen.getByRole('navigation', { name: 'Trip sections' })
     await userEvent.click(within(nav).getByRole('link', { name: 'Balances' }))
-    expect(router.state.location.pathname).toBe('/trips/t-thailand/balances')
+    // Pages are lazy-loaded, so navigation completes once the page's code has arrived.
+    await waitFor(() => expect(router.state.location.pathname).toBe('/trips/t-thailand/balances'))
     expect(await screen.findByRole('heading', { name: 'Suggested transfers' })).toBeInTheDocument()
   })
 

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Split It: a coin split in two (lime + violet) on ink. -->
+  <rect width="512" height="512" rx="112" fill="#100f0d"/>
+  <g transform="rotate(-24 256 256)">
+    <path d="M 242 106 A 150 150 0 0 0 242 406 Z" fill="#d4f73e"/>
+    <path d="M 270 106 A 150 150 0 0 1 270 406 Z" fill="#c190f6"/>
+  </g>
+</svg>

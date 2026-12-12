@@ -79,6 +79,16 @@ manually. Rates are a blend of central-bank data: fine for splitting costs, not 
 accounting rate. Each expense stores its rate and the day it's for; editing an expense keeps
 its saved rate unless the currency or date changes.
 
+## Realtime (live updates)
+
+Migration `20261211000007_realtime.sql` adds `trips`, `trip_members` and `expenses` to the
+`supabase_realtime` publication. Realtime checks Row Level Security for every change, so people
+only hear about trips they belong to. Profiles (names), invitations, splits and the audit log are
+deliberately left out: the app re-reads what it needs through the normal, RLS-checked queries.
+On a hosted project this migration is applied by `supabase db push` like the others; there's
+nothing to switch on in the dashboard. Locally, the first subscription after `supabase start`
+takes a few seconds to warm up, so a change made in that window may not appear live.
+
 ## Security model (summary)
 - Every table has Row Level Security; clients only get the privileges listed in
   `supabase/migrations/20261211000003_security.sql`.

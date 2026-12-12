@@ -10,11 +10,13 @@ import { SectionHeader } from '@/components/ui/SectionHeader'
 import { Skeleton } from '@/components/ui/Skeleton'
 import { useCurrentUser } from '@/features/auth/useCurrentUser'
 import { PendingInvitations } from '@/features/invitations/PendingInvitations'
+import { useTripsRealtime } from '@/features/realtime/useRealtime'
 import { useTrips } from '@/features/trips/hooks'
 import { TripCard } from '@/features/trips/TripCard'
 import { getTripTiming, todayIso } from '@/lib/dates'
 import { formatDateRange } from '@/lib/format'
 import type { TripSummary } from '@/types/domain'
+import { shouldShowError } from '@/lib/errors'
 
 function OngoingHero({ summary }: { summary: TripSummary }) {
   const { trip, members, totalMinor } = summary
@@ -52,6 +54,7 @@ function OngoingHero({ summary }: { summary: TripSummary }) {
 export function DashboardPage() {
   const user = useCurrentUser()
   const { data, error, isPending, refetch } = useTrips()
+  useTripsRealtime()
   const today = todayIso()
 
   const active = data?.filter((s) => s.trip.status === 'active') ?? []
@@ -67,7 +70,7 @@ export function DashboardPage() {
         </h1>
       </header>
 
-      {error ? (
+      {shouldShowError(error, !!data) ? (
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : isPending ? (
         <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading trips">

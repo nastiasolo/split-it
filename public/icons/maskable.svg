@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Maskable: full-bleed background, artwork inside the central 80% safe zone. -->
+  <rect width="512" height="512" fill="#100f0d"/>
+  <g transform="rotate(-24 256 256)">
+    <path d="M 244 132 A 124 124 0 0 0 244 380 Z" fill="#d4f73e"/>
+    <path d="M 268 132 A 124 124 0 0 1 268 380 Z" fill="#c190f6"/>
+  </g>
+</svg>

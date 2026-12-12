@@ -16,7 +16,7 @@ import { describeChanges } from '@/features/expenses/history'
 import { useDeleteExpense, useExpense, useExpenseHistory } from '@/features/expenses/hooks'
 import { useTripFromRoute } from '@/features/trips/useTripParam'
 import { cn } from '@/lib/cn'
-import { getErrorMessage } from '@/lib/errors'
+import { getErrorMessage, shouldShowError } from '@/lib/errors'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { formatRate } from '@/lib/money'
 import type { Expense, TripDetails } from '@/types/domain'
@@ -29,7 +29,7 @@ function rateNote(expense: Expense): string {
 
 function HistoryList({ expenseId, nameOf }: { expenseId: string; nameOf: (id: string | null) => string }) {
   const { data, error } = useExpenseHistory(expenseId)
-  if (error) return <p className="text-sm text-negative">{getErrorMessage(error)}</p>
+  if (shouldShowError(error, !!data)) return <p className="text-sm text-negative">{getErrorMessage(error)}</p>
   if (!data) return <Skeleton className="h-24 rounded-card" />
   return (
     <ol className="flex flex-col gap-4">
@@ -70,12 +70,12 @@ function HistoryList({ expenseId, nameOf }: { expenseId: string; nameOf: (id: st
 
 function Details({ data, expenseId }: { data: TripDetails; expenseId: string }) {
   const navigate = useNavigate()
-  const { data: expense, error, isPending, refetch } = useExpense(data.trip.id, expenseId)
+  const { data: expense, error, refetch } = useExpense(data.trip.id, expenseId)
   const remove = useDeleteExpense(data.trip.id, expenseId)
   const [confirming, setConfirming] = useState(false)
 
-  if (error) return <ErrorState error={error} onRetry={() => void refetch()} />
-  if (isPending) return <Skeleton className="h-96 rounded-card" />
+  if (shouldShowError(error, !!expense)) return <ErrorState error={error} onRetry={() => void refetch()} />
+  if (!expense) return <Skeleton className="h-96 rounded-card" />
 
   const names = new Map(data.members.map((m) => [m.userId, m.displayName]))
   const nameOf = (id: string | null) => (id && names.get(id)) || 'Someone who left the trip'

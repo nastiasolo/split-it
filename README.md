@@ -36,7 +36,7 @@ Log in as a demo traveller such as `anna@example.com` (see [docs/SUPABASE.md](do
 src/
   app/           App root, router, React Query client, theme provider
   routes/        One component per page
-  features/      Feature modules (auth, trips, invitations, expenses, balances…)
+  features/      Feature modules (auth, trips, invitations, expenses, balances, realtime, pwa…)
   components/
     ui/          Reusable building blocks (Button, Card, Input, Amount…)
     layout/      App shell and trip tab navigation
@@ -46,3 +46,24 @@ docs/            Planning and setup documentation (Supabase: docs/SUPABASE.md)
 supabase/        Migrations, database tests, demo seed, email templates, local config
 scripts/         Code generators (currency list, SQL money parity tests)
 ```
+
+## Installable app, live updates and offline behaviour
+
+- **Install:** in Chrome/Edge use *Install app* in the address bar; on iPhone use Safari →
+  Share → *Add to Home Screen*. The service worker is only built by `npm run build`
+  (try it with `npm run build && npm run preview`); `npm run dev` never registers one.
+- **Updates:** when a new version is deployed, the app shows *A new version of Split It is
+  available* with a **Reload** button. It never reloads on its own, so nothing typed is lost.
+- **Live updates:** trip screens refresh automatically when another member adds, edits or
+  deletes an expense, or when members change (Supabase Realtime; see docs/SUPABASE.md).
+- **Offline:** the app itself opens without a connection, and screens you've already loaded
+  stay visible, with a banner explaining you're offline. **Changes made while offline are not
+  queued or synced later.** Saving fails straight away with a clear message, and data
+  refreshes automatically when the connection returns.
+- **Icons:** sources are `public/icons/icon.svg` and `public/icons/maskable.svg`; the PNGs next
+  to them are exported from these (192 and 512 px, maskable 512 px, Apple touch icon 180 px
+  without transparency). Re-export them if the SVGs change.
+- `npm audit` reports moderate issues in `glob`/`minimatch` pulled in by `vite-plugin-pwa`'s
+  build tooling (workbox-build). They only run at build time, never in the browser; the
+  suggested "fix" downgrades the plugin, so it's left as is until upstream updates.
+

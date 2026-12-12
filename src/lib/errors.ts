@@ -58,6 +58,11 @@ export function toAppError(error: unknown): AppError {
   if (error instanceof TypeError && /fetch|network/i.test(error.message)) {
     return new AppError('network', DEFAULT_MESSAGES.network, { cause: error })
   }
+  // supabase-js doesn't throw on a failed request: it resolves with code '' and a message
+  // like "TypeError: Failed to fetch" (Chrome), "...NetworkError..." (Firefox) or "...Load failed" (Safari).
+  if (hasCode(error) && error.code === '' && /fetch|network|load failed/i.test(error.message ?? '')) {
+    return new AppError('network', DEFAULT_MESSAGES.network, { cause: error })
+  }
   if (hasCode(error)) {
     const kind = PG_CODE_KINDS[error.code] ?? 'unknown'
     const message =
@@ -70,4 +75,14 @@ export function toAppError(error: unknown): AppError {
 /** The message to show the user for any error. */
 export function getErrorMessage(error: unknown): string {
   return toAppError(error).message
+}
+
+/**
+ * Whether a screen should replace its content with an error. A failed background refresh
+ * while offline keeps showing what's already loaded (the offline banner explains it); any
+ * other error — e.g. you were removed from the trip — replaces the stale content.
+ */
+export function shouldShowError(error: unknown, hasData: boolean): boolean {
+  if (!error) return false
+  return !hasData || toAppError(error).kind !== 'network'
 }

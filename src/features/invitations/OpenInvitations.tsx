@@ -2,7 +2,7 @@ import { Hash, Link2, Mail, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { SectionHeader } from '@/components/ui/SectionHeader'
-import { getErrorMessage } from '@/lib/errors'
+import { getErrorMessage, shouldShowError } from '@/lib/errors'
 import { formatLocalDate } from '@/lib/format'
 import type { InvitationKind } from './api'
 import { useRevokeInvitation, useTripInvitations } from './hooks'
@@ -18,7 +18,7 @@ export function OpenInvitations({ tripId }: { tripId: string }) {
   const { data, error } = useTripInvitations(tripId, true)
   const revoke = useRevokeInvitation(tripId)
 
-  if (error) return <p className="text-sm text-negative">{getErrorMessage(error)}</p>
+  if (shouldShowError(error, !!data)) return <p className="text-sm text-negative">{getErrorMessage(error)}</p>
   if (!data || data.length === 0) return null
 
   return (

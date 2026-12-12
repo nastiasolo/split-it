@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#2b5fd9"/><path d="M20 40c0 4 4 6 10 6s12-2 12-8-6-7-11-8-9-2-9-6 4-6 9-6 9 2 9 5" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="46" cy="18" r="5" fill="#ff8a5c"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Split It: a coin split in two (lime + violet) on ink. -->
+  <rect width="512" height="512" rx="112" fill="#100f0d"/>
+  <g transform="rotate(-24 256 256)">
+    <path d="M 242 106 A 150 150 0 0 0 242 406 Z" fill="#d4f73e"/>
+    <path d="M 270 106 A 150 150 0 0 1 270 406 Z" fill="#c190f6"/>
+  </g>
+</svg>

@@ -27,6 +27,9 @@ export function getSupabase(): TypedSupabaseClient {
       // We handle email links ourselves on /auth/confirm (token_hash flow).
       detectSessionInUrl: false,
     },
+    // TanStack Query is the single retry layer (see queryClient.ts); stacking supabase-js's own
+    // retries on top would multiply attempts and delay the "you're offline" message.
+    db: { retry: false },
   })
   return client
 }

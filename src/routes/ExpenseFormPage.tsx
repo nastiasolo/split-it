@@ -12,6 +12,7 @@ import { useCreateExpense, useExpense, useUpdateExpense } from '@/features/expen
 import { useTripFromRoute } from '@/features/trips/useTripParam'
 import { todayIso } from '@/lib/dates'
 import type { TripDetails } from '@/types/domain'
+import { shouldShowError } from '@/lib/errors'
 
 function ReadOnlyNotice({ tripId }: { tripId: string }) {
   return (
@@ -55,11 +56,11 @@ function NewExpense({ data }: { data: TripDetails }) {
 function EditExpense({ data, expenseId }: { data: TripDetails; expenseId: string }) {
   const navigate = useNavigate()
   // Load the expense itself (fresh version number), not the list copy.
-  const { data: expense, error, isPending, refetch } = useExpense(data.trip.id, expenseId)
+  const { data: expense, error, refetch } = useExpense(data.trip.id, expenseId)
   const update = useUpdateExpense(data.trip.id, expenseId)
 
-  if (error) return <ErrorState error={error} onRetry={() => void refetch()} />
-  if (isPending) return <Skeleton className="h-96 rounded-card" />
+  if (shouldShowError(error, !!expense)) return <ErrorState error={error} onRetry={() => void refetch()} />
+  if (!expense) return <Skeleton className="h-96 rounded-card" />
   if (expense.deletedAt) {
     return (
       <Card>

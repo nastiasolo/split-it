@@ -1,26 +1,26 @@
-import { createBrowserRouter } from 'react-router'
+import type { ComponentType } from 'react'
+import { createBrowserRouter, type RouteObject } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
 import { RequireAuth } from '@/features/auth/RequireAuth'
-import { AuthConfirmPage } from '@/routes/AuthConfirmPage'
-import { TripLayout } from '@/components/layout/TripLayout'
-import { BalancesPage } from '@/routes/BalancesPage'
-import { DashboardPage } from '@/routes/DashboardPage'
-import { ExpenseDetailsPage } from '@/routes/ExpenseDetailsPage'
-import { ExpenseFormPage } from '@/routes/ExpenseFormPage'
-import { ExpensesPage } from '@/routes/ExpensesPage'
-import { JoinPage } from '@/routes/JoinPage'
 import { LoginPage } from '@/routes/LoginPage'
-import { MembersPage } from '@/routes/MembersPage'
-import { NewTripPage } from '@/routes/NewTripPage'
 import { NotFoundPage } from '@/routes/NotFoundPage'
-import { ProfilePage } from '@/routes/ProfilePage'
 import { RouteErrorPage } from '@/routes/RouteErrorPage'
-import { TripOverviewPage } from '@/routes/TripOverviewPage'
-import { TripSettingsPage } from '@/routes/TripSettingsPage'
 
-export const routes = [
+/**
+ * Pages are code-split: each one is downloaded the first time it's visited (and then cached
+ * by the service worker), so the first load only contains the shell and the login screen.
+ */
+function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K): Pick<RouteObject, 'lazy'> {
+  return { lazy: async () => ({ Component: (await load())[name] }) }
+}
+
+export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage />, errorElement: <RouteErrorPage /> },
-  { path: '/auth/confirm', element: <AuthConfirmPage />, errorElement: <RouteErrorPage /> },
+  {
+    path: '/auth/confirm',
+    ...page(() => import('@/routes/AuthConfirmPage'), 'AuthConfirmPage'),
+    errorElement: <RouteErrorPage />,
+  },
   {
     path: '/',
     // Everything below requires a session; signed-out visitors go to /login?next=…
@@ -31,26 +31,27 @@ export const routes = [
     ),
     errorElement: <RouteErrorPage />,
     children: [
-      { index: true, element: <DashboardPage /> },
-      { path: 'profile', element: <ProfilePage /> },
-      { path: 'join', element: <JoinPage /> },
-      { path: 'join/:token', element: <JoinPage /> },
-      { path: 'trips/new', element: <NewTripPage /> },
+      { index: true, ...page(() => import('@/routes/DashboardPage'), 'DashboardPage') },
+      { path: 'profile', ...page(() => import('@/routes/ProfilePage'), 'ProfilePage') },
+      { path: 'join', ...page(() => import('@/routes/JoinPage'), 'JoinPage') },
+      { path: 'join/:token', ...page(() => import('@/routes/JoinPage'), 'JoinPage') },
+      { path: 'trips/new', ...page(() => import('@/routes/NewTripPage'), 'NewTripPage') },
       {
         path: 'trips/:tripId',
-        element: <TripLayout />,
+        ...page(() => import('@/components/layout/TripLayout'), 'TripLayout'),
         children: [
-          { index: true, element: <TripOverviewPage /> },
-          { path: 'expenses', element: <ExpensesPage /> },
-          { path: 'expenses/new', element: <ExpenseFormPage /> },
-          { path: 'expenses/:expenseId', element: <ExpenseDetailsPage /> },
-          { path: 'expenses/:expenseId/edit', element: <ExpenseFormPage /> },
-          { path: 'balances', element: <BalancesPage /> },
-          { path: 'members', element: <MembersPage /> },
-          { path: 'settings', element: <TripSettingsPage /> },
+          { index: true, ...page(() => import('@/routes/TripOverviewPage'), 'TripOverviewPage') },
+          { path: 'expenses', ...page(() => import('@/routes/ExpensesPage'), 'ExpensesPage') },
+          { path: 'expenses/new', ...page(() => import('@/routes/ExpenseFormPage'), 'ExpenseFormPage') },
+          { path: 'expenses/:expenseId', ...page(() => import('@/routes/ExpenseDetailsPage'), 'ExpenseDetailsPage') },
+          { path: 'expenses/:expenseId/edit', ...page(() => import('@/routes/ExpenseFormPage'), 'ExpenseFormPage') },
+          { path: 'balances', ...page(() => import('@/routes/BalancesPage'), 'BalancesPage') },
+          { path: 'members', ...page(() => import('@/routes/MembersPage'), 'MembersPage') },
+          { path: 'settings', ...page(() => import('@/routes/TripSettingsPage'), 'TripSettingsPage') },
         ],
       },
-      { path: '*', element: <NotFoundPage /> },
+      // Eager: RouteErrorPage already bundles it, so a lazy import would gain nothing.
+      { path: '*', Component: NotFoundPage },
     ],
   },
 ]
