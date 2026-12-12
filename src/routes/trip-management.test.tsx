@@ -5,6 +5,7 @@ import * as invitations from '@/features/invitations/api'
 import * as trips from '@/features/trips/api'
 import { AppError } from '@/lib/errors'
 import { renderApp } from '@/test/render'
+import { env } from '@/lib/env'
 
 vi.mock('@/features/profile/api', () => ({
   fetchProfile: vi.fn(async (id: string) => ({ id, displayName: 'Anna Larsen' })),
@@ -171,7 +172,7 @@ describe('inviting people', () => {
     await user.clear(input)
     await user.type(input, ' Friend@Example.com ')
     await user.click(screen.getByRole('button', { name: 'Invite' }))
-    expect(await screen.findByLabelText('Invitation link')).toHaveValue(`${window.location.origin}/join/${TOKEN}`)
+    expect(await screen.findByLabelText('Invitation link')).toHaveValue(`${env.appUrl}/join/${TOKEN}`)
     expect(invitations.createInvitation).toHaveBeenCalledWith('t-thailand', 'email', 'friend@example.com')
   })
 

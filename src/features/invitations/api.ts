@@ -7,6 +7,7 @@
  */
 import { AppError, toAppError } from '@/lib/errors'
 import { getSupabase } from '@/lib/supabase'
+import { env } from '@/lib/env'
 
 export type InvitationKind = 'link' | 'code' | 'email'
 
@@ -69,9 +70,12 @@ export function formatInvitationCode(code: string): string {
   return code.length === 8 ? `${code.slice(0, 4)}-${code.slice(4)}` : code
 }
 
-/** The URL people open to join with a link (or email) invitation. */
-export function invitationUrl(secret: string, origin: string = window.location.origin): string {
-  return `${origin}/join/${encodeURIComponent(secret)}`
+/**
+ * The URL people open to join with a link (or email) invitation. Uses VITE_APP_URL when set,
+ * so links shared from a preview deployment still point at the real app.
+ */
+export function invitationUrl(secret: string, origin: string = env.appUrl): string {
+  return `${origin.replace(/\/+$/, '')}/join/${encodeURIComponent(secret)}`
 }
 
 export async function createInvitation(

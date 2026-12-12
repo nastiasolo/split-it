@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 
 /** Mirrors the database check: 1–50 characters after trimming. */
 export const displayNameSchema = z.object({

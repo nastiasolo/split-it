@@ -25,5 +25,6 @@ describe('invitation formatting', () => {
 
   it('builds the join URL on the given origin', () => {
     expect(invitationUrl(TOKEN, 'https://example.com')).toBe(`https://example.com/join/${TOKEN}`)
+    expect(invitationUrl(TOKEN, 'https://example.com/')).toBe(`https://example.com/join/${TOKEN}`)
   })
 })

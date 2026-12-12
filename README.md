@@ -14,6 +14,11 @@ npm run dev                  # http://localhost:5173 — login codes arrive in M
 
 Log in as a demo traveller such as `anna@example.com` (see [docs/SUPABASE.md](docs/SUPABASE.md#demo-data-local-only)).
 
+## Deployment
+
+Production runs on Supabase (database, login, Realtime) and Vercel (static hosting). The
+step-by-step guide, including every manual setting, is in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## Scripts
 
 | Command | What it does |

@@ -2,10 +2,12 @@ import { fileURLToPath, URL } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
-import { defineConfig } from 'vitest/config'
+import { loadEnv } from 'vite'
+import { defineConfig, type ViteUserConfig } from 'vitest/config'
+import vercel from './vercel.json' with { type: 'json' }
+import { checkBuildEnv, previewHeaders } from './scripts/build-env.ts'
 
-// https://vite.dev/config/
-export default defineConfig({
+const config = {
   plugins: [
     react(),
     tailwindcss(),
@@ -73,4 +75,16 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
   },
+} satisfies ViteUserConfig
+
+// https://vite.dev/config/
+export default defineConfig(({ command, mode }) => {
+  if (command === 'build') {
+    // Vercel sets VERCEL=1 during its builds; a deployed app must have Supabase configured.
+    const problems = checkBuildEnv(loadEnv(mode, process.cwd(), 'VITE_'), { requireSupabase: !!process.env.VERCEL })
+    if (problems.length > 0) throw new Error(`Build stopped:\n- ${problems.join('\n- ')}`)
+  }
+  // `npm run preview` sends the same security headers as production (see vercel.json).
+  const { VITE_SUPABASE_URL } = loadEnv(mode, process.cwd(), 'VITE_')
+  return { ...config, preview: { headers: previewHeaders(vercel, VITE_SUPABASE_URL) } }
 })

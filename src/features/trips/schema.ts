@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { CURRENCIES } from '@/lib/currencies'
 import type { TripInput } from './api'
 

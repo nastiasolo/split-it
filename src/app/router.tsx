@@ -14,11 +14,15 @@ function page<K extends string>(load: () => Promise<Record<K, ComponentType>>, n
   return { lazy: async () => ({ Component: (await load())[name] }) }
 }
 
+/** Shown for the split second while the first lazily-loaded page's code arrives. */
+const loading = <div className="min-h-dvh" aria-busy="true" />
+
 export const routes: RouteObject[] = [
   { path: '/login', element: <LoginPage />, errorElement: <RouteErrorPage /> },
   {
     path: '/auth/confirm',
     ...page(() => import('@/routes/AuthConfirmPage'), 'AuthConfirmPage'),
+    hydrateFallbackElement: loading,
     errorElement: <RouteErrorPage />,
   },
   {
@@ -29,6 +33,7 @@ export const routes: RouteObject[] = [
         <AppShell />
       </RequireAuth>
     ),
+    hydrateFallbackElement: loading,
     errorElement: <RouteErrorPage />,
     children: [
       { index: true, ...page(() => import('@/routes/DashboardPage'), 'DashboardPage') },
