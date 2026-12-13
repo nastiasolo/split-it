@@ -28,9 +28,10 @@ What you need: this GitHub repository, a [Supabase](https://supabase.com) accoun
    ```bash
    npx supabase login
    npx supabase link --project-ref <project-ref>   # the id in the dashboard URL
-   npx supabase db push
+   npx supabase db push --remote
    ```
-   `db push` applies every file in `supabase/migrations/`, in order: tables, Row Level Security,
+   `--remote` matters: since Supabase CLI 3, `db push` without it targets your *local* database
+   and only says "Local database is up to date". `db push --remote` applies every file in `supabase/migrations/`, in order: tables, Row Level Security,
    functions, balances and Realtime.
    **It never uploads `supabase/seed.sql`**, so the demo users and trips stay on your machine.
 3. Check it worked: **Table Editor** should list `trips`, `expenses` and the other tables, each
@@ -128,7 +129,7 @@ Use two real email addresses, or one on your laptop and one on your phone.
 - **Frontend changes:** push to `main` and Vercel deploys automatically. Other branches and pull
   requests get preview URLs.
 - **Database changes:** add a new migration in `supabase/migrations/`, test it locally
-  (`npm run db:reset && npm run db:test`), then run `npx supabase db push` **before** merging
+  (`npm run db:reset && npm run db:test`), then run `npx supabase db push --remote` **before** merging
   frontend code that depends on it. Never edit a migration that has already been pushed;
   write a new one.
 - **New version prompt:** after each deploy, open apps show *A new version of Split It is

@@ -74,7 +74,7 @@ Migration `20261211000007_realtime.sql` adds `trips`, `trip_members` and `expens
 `supabase_realtime` publication. Realtime checks Row Level Security for every change, so people
 only hear about trips they belong to. Profiles (names), invitations, splits and the audit log are
 deliberately left out: the app re-reads what it needs through the normal, RLS-checked queries.
-On a hosted project this migration is applied by `supabase db push` like the others; there's
+On a hosted project this migration is applied by `supabase db push --remote` like the others; there's
 nothing to switch on in the dashboard. Locally, the first subscription after `supabase start`
 takes a few seconds to warm up, so a change made in that window may not appear live.
 
