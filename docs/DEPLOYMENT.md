@@ -8,10 +8,11 @@ Production runs on two services:
   no secrets.
 
 Follow the steps in order the first time. Allow about an hour, most of it for email (SMTP) setup.
+In the steps below, `split-it.vercel.app` stands for your own Vercel address.
 
 What you need: this GitHub repository, a [Supabase](https://supabase.com) account, a
 [Vercel](https://vercel.com) account (sign up with GitHub), and an account with an email provider
-(e.g. Resend, Postmark or Brevo) plus a domain you can add DNS records to.
+(Brevo works without owning a domain; Resend or Postmark need a domain you can add DNS records to).
 
 > **The one rule:** the browser only ever gets the **publishable (anon)** key. The **secret /
 > service_role** key never goes into Vercel, a `VITE_` variable, the code or a chat. The build
@@ -50,21 +51,41 @@ contains a one-click login link.
    - *Redirect URLs*: add `https://split-it.vercel.app/**`.
 2. **Authentication → Sign In / Providers → Email**: keep *Email* enabled. Set *Email OTP
    expiration* to `600` seconds and *Email OTP length* to `6`. The app expects exactly 6 digits.
-3. **Authentication → Emails → Templates**: for both **Magic Link** and **Confirm signup**:
+3. **Custom SMTP (required).** Supabase's built-in sender is for trying things out: it sends only
+   a few emails per hour, only to your own team's addresses, and its default template has no
+   6-digit code. Supabase also only lets you edit templates (next step) once custom SMTP is set up.
+
+   **Without a domain: Brevo (free, 300 emails/day)**
+   - Sign up at [brevo.com](https://www.brevo.com) on the Free plan.
+   - *Senders* (account menu → Senders, Domains & Dedicated IPs, or
+     `app.brevo.com/senders/list`): add sender *Split It* with your own email address, and
+     confirm it.
+   - *SMTP & API → SMTP* (`app.brevo.com/settings/keys/smtp`): note the server
+     `smtp-relay.brevo.com`, port `587` and your **Login** (`…@smtp-brevo.com`), then
+     **Generate a new SMTP key**.
+   - *Security → Authorised IPs* (`app.brevo.com/security/authorised_ips`): click
+     **Deactivate for SMTP keys**. Otherwise Brevo blocks Supabase's mail servers as "unknown IP
+     addresses": logins fail with a 500 error, and Brevo emails you about a new IP. Supabase
+     sends from changing IPs, so approving a single IP only works until the next change. The SMTP
+     key, stored only in Supabase, remains the protection.
+   - Trade-off: emails claim to come from your personal address but are sent by Brevo, so some
+     can land in spam. Fine for a group of friends; buy a domain if that becomes a problem.
+
+   **With a domain:** at your provider (Resend, Postmark, Brevo…), verify the domain (it gives
+   you DNS records to add) and create SMTP credentials. Use a sender like
+   `Split It <login@yourdomain.com>`.
+
+   Then enter the details in **Authentication → Emails → SMTP Settings** (enable custom SMTP;
+   username is the provider's SMTP login, password is the SMTP key). The credentials stay in
+   Supabase; nothing goes into this repository. Optionally raise the email limit in
+   **Authentication → Rate Limits** to suit your group (e.g. 30 per hour).
+4. **Authentication → Emails → Templates**: for both **Magic Link** (returning users) and
+   **Confirm signup** (first login):
    - Subject: `Your Split It login code`
    - Body: paste the full contents of `supabase/templates/login.html`.
 
    Local templates (in `supabase/config.jsonc`) are *not* uploaded by `db push`, so this step is
    manual.
-4. **Custom SMTP (required for real users).** Supabase's built-in sender is for trying things
-   out: it sends only a few emails per hour, and only to your own team's addresses.
-   - At your email provider, verify your sending domain (it gives you DNS records to add) and
-     create SMTP credentials.
-   - Enter them in **Authentication → Emails → SMTP Settings** (sender e.g.
-     `Split It <login@yourdomain.com>`). The credentials stay in Supabase; nothing goes into this
-     repository.
-   - Then raise the email limit in **Authentication → Rate Limits** to suit your group (e.g.
-     30 per hour).
 
 ## 3. Copy the public connection details
 
@@ -151,7 +172,8 @@ redeploy. If you also give Supabase a custom domain, add it to `connect-src` (bo
 | Build fails with *Build stopped: … not set* | Add the missing variable in Vercel, then redeploy. |
 | Build fails with *… SECRET key* | You pasted the secret key. Use the publishable key, and **rotate the secret key** in Supabase (Project Settings → API Keys) in case it leaked. |
 | The login link in the email opens `localhost` | Supabase *Site URL* still points to localhost (step 2.1). |
-| Login emails don't arrive | Built-in sender limits: set up custom SMTP (step 2.4), then check *Authentication → Logs*. |
+| Login says *We couldn't send the email right now* (500 on `/auth/v1/otp`) | The email provider refused the email. With Brevo, check for an "unknown IP" email and deactivate IP blocking for SMTP keys (step 2.3). Otherwise check the SMTP username, key and verified sender. |
+| Login emails don't arrive | Check spam first, then your provider's delivery logs (Brevo: *Transactional → Logs*). |
 | "Invalid login code" | Code expired (10 minutes) or a newer one was requested; only the latest code works. |
 | The app shows *The app is not configured correctly* | The variables were added after the last build. Redeploy. |
 | Nothing loads; the console mentions *Content Security Policy* | You're using a Supabase custom domain. See *Custom domain* above. |
