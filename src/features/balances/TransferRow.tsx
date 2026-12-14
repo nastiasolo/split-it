@@ -24,11 +24,11 @@ export function TransferRow({ transfer, members, currency, currentUserId }: Tran
         <ArrowRight className="size-4 text-muted" aria-hidden />
         <Avatar id={transfer.toUserId} name={fullName(transfer.toUserId)} size="sm" />
       </div>
-      <p className="min-w-0 flex-1 truncate text-sm">
+      <p className="min-w-0 flex-1 text-sm leading-snug">
         <span className="font-semibold">{from}</span> {from === 'You' ? 'pay' : 'pays'}{' '}
         <span className="font-semibold">{to === 'You' ? 'you' : to}</span>
       </p>
-      <Amount minor={transfer.amountMinor} currency={currency} className="font-display font-bold" />
+      <Amount minor={transfer.amountMinor} currency={currency} className="shrink-0 font-display font-bold whitespace-nowrap" />
     </div>
   )
 }

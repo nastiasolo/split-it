@@ -98,7 +98,7 @@ function CodeResult({ invitation }: { invitation: CreatedInvitation }) {
   const code = formatInvitationCode(invitation.secret)
   return (
     <div className="flex flex-col gap-3">
-      <p className="font-display text-4xl font-extrabold tracking-[0.12em]" aria-label={`Invitation code ${code.split('').join(' ')}`}>
+      <p className="font-display text-3xl font-extrabold tracking-[0.12em] whitespace-nowrap sm:text-4xl" aria-label={`Invitation code ${code.split('').join(' ')}`}>
         {code}
       </p>
       <div>

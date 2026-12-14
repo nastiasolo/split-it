@@ -78,7 +78,7 @@ export function BalancesPage() {
           ) : (
             <>
               <p className="mb-3 text-sm text-muted">
-                The fewest payments needed to settle everything. Payments happen outside the app.
+                A short list of payments that settles everything. Payments happen outside the app.
               </p>
               <ul className="flex flex-col gap-2">
                 {transfers.map((t) => (
@@ -111,8 +111,8 @@ export function BalancesPage() {
             means you get money back; a negative one means you owe. All balances add up to exactly zero.
           </p>
           <p>
-            Suggested transfers settle everything in as few payments as possible: whoever owes the most pays whoever is
-            owed the most, until everyone is at zero. Deleted expenses don't count.
+            Suggested transfers follow a simple rule: whoever owes the most pays whoever is owed the most, until
+            everyone is at zero. A group of 4 never needs more than 3 payments. Deleted expenses don't count.
           </p>
         </div>
       </details>
