@@ -11,6 +11,7 @@ import { useSignedInUser } from '@/features/auth/useAuth'
 import { BalanceRow } from '@/features/balances/BalanceRow'
 import { absMinor, maxAbsNet } from '@/features/balances/utils'
 import { ExpenseRow } from '@/features/expenses/ExpenseRow'
+import { WishlistPreview } from '@/features/wishlist/WishlistPreview'
 import { useTripFromRoute } from '@/features/trips/useTripParam'
 import { cn } from '@/lib/cn'
 import { getTripTiming, todayIso, TRIP_TIMING_LABEL } from '@/lib/dates'
@@ -124,6 +125,8 @@ export function TripOverviewPage() {
           ))}
         </Card>
       </section>
+
+      <WishlistPreview tripId={trip.id} members={members} currentUserId={user.id} archived={archived} />
 
       <section>
         <SectionHeader

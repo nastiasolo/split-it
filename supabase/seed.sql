@@ -90,5 +90,14 @@ select e.id, e.trip_id, e.paid_by, 'create',
        e.expense_date + time '12:00'
 from seed_expenses e;
 
+-- Wishlist ideas (one done, one with a link, one by each of several people).
+insert into public.ideas (trip_id, title, note, url, created_by, created_at, done_at) values
+  ('b0000000-0000-4000-8000-000000000001', 'Wat Arun at sunset', 'Best seen from the other side of the river', 'https://en.wikipedia.org/wiki/Wat_Arun', 'a0000000-0000-4000-8000-000000000003', '2026-11-10 09:00+00', null),
+  ('b0000000-0000-4000-8000-000000000001', 'Take a cooking class', null, null, 'a0000000-0000-4000-8000-000000000002', '2026-11-11 09:00+00', null),
+  ('b0000000-0000-4000-8000-000000000001', 'Railay Beach', 'Only reachable by boat', null, 'a0000000-0000-4000-8000-000000000001', '2026-11-12 09:00+00', null),
+  ('b0000000-0000-4000-8000-000000000001', 'Try tom yum', null, null, 'a0000000-0000-4000-8000-000000000004', '2026-11-13 09:00+00', null),
+  ('b0000000-0000-4000-8000-000000000001', 'Phi Phi islands by boat', null, null, 'a0000000-0000-4000-8000-000000000001', '2026-11-09 09:00+00', '2026-11-27 18:00+00'),
+  ('b0000000-0000-4000-8000-000000000003', 'Charles Bridge at sunrise', null, null, 'a0000000-0000-4000-8000-000000000002', '2026-10-01 09:00+00', '2026-10-10 06:00+00');
+
 -- Archive Prague last (expenses can't be added to archived trips).
 update public.trips set status = 'archived' where id = 'b0000000-0000-4000-8000-000000000003';

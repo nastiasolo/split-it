@@ -121,6 +121,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"ideas": {
+                  Row: {
+                    "created_at": string,"created_by": string,"deleted_at": string | null,"done_at": string | null,"id": string,"note": string | null,"title": string,"trip_id": string,"updated_at": string,"url": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by": string,"deleted_at"?: string | null,"done_at"?: string | null,"id"?: string,"note"?: string | null,"title": string,"trip_id": string,"updated_at"?: string,"url"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string,"deleted_at"?: string | null,"done_at"?: string | null,"id"?: string,"note"?: string | null,"title"?: string,"trip_id"?: string,"updated_at"?: string,"url"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ideas_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ideas_trip_id_fkey"
+      columns: ["trip_id"]
+isOneToOne: false
+      referencedRelation: "trips"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"profiles": {
                   Row: {
                     "avatar_url": string | null,"created_at": string,"display_name": string,"email": string,"id": string,"updated_at": string
@@ -236,6 +262,9 @@ isOneToOne: false
 "create_expense":
 { Args: { "p_amount_minor": number,"p_category": string,"p_comment": string,"p_currency": string,"p_exchange_rate": number,"p_expense_date": string,"p_paid_by": string,"p_participants": (string)[],"p_rate_date": string,"p_rate_source": string,"p_shares": (number)[],"p_split_method": string,"p_trip_id": string }; Returns: string
                            },
+"create_idea":
+{ Args: { "p_note"?: string,"p_title": string,"p_trip_id": string,"p_url"?: string }; Returns: string
+                           },
 "create_invitation":
 { Args: { "p_email"?: string,"p_kind": string,"p_trip_id": string }; Returns: {
               "expires_at": string,"invitation_id": string,"secret": string
@@ -243,6 +272,9 @@ isOneToOne: false
                            },
 "delete_expense":
 { Args: { "p_expected_version": number,"p_expense_id": string }; Returns: undefined
+                           },
+"delete_idea":
+{ Args: { "p_idea_id": string }; Returns: undefined
                            },
 "get_invitation_preview":
 { Args: { "p_secret": string }; Returns: {
@@ -273,8 +305,14 @@ isOneToOne: false
 "revoke_invitation":
 { Args: { "p_invitation_id": string }; Returns: undefined
                            },
+"set_idea_done":
+{ Args: { "p_done": boolean,"p_idea_id": string }; Returns: undefined
+                           },
 "update_expense":
 { Args: { "p_amount_minor": number,"p_category": string,"p_comment": string,"p_currency": string,"p_exchange_rate": number,"p_expected_version": number,"p_expense_date": string,"p_expense_id": string,"p_paid_by": string,"p_participants": (string)[],"p_rate_date": string,"p_rate_source": string,"p_shares": (number)[],"p_split_method": string }; Returns: undefined
+                           },
+"update_idea":
+{ Args: { "p_idea_id": string,"p_note"?: string,"p_title": string,"p_url"?: string }; Returns: undefined
                            }
           }
           Enums: {

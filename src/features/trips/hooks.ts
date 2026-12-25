@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ideaKeys } from '@/features/wishlist/hooks'
 import type { TripStatus } from '@/types/domain'
 import {
   createTrip,
@@ -51,6 +52,7 @@ export function useTripMutations(tripId: string) {
       mutationFn: () => leaveTrip(tripId),
       onSuccess: () => {
         queryClient.removeQueries({ queryKey: tripKeys.detail(tripId) })
+        queryClient.removeQueries({ queryKey: ideaKeys.list(tripId) })
         return queryClient.invalidateQueries({ queryKey: tripKeys.list })
       },
     }),
