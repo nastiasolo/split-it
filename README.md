@@ -32,6 +32,8 @@ email address; there's no password)
 - **Who owes whom:** live balances for everyone, plus a **short list of payments** that settles
   the whole trip (a group of 4 never needs more than 3). One tap copies a summary to
   paste into the group chat.
+- **Shared wishlist:** collect what everyone wants to see and do on the trip, with notes and
+  links, and tick things off together.
 - **Full history:** every edit and deletion is recorded: who changed what, from what, to what.
 - **Live updates:** when a friend adds an expense, it appears on your screen within a second,
   with no reload.
@@ -70,7 +72,7 @@ email address; there's no password)
 - **Invitation secrets are stored only as SHA-256 hashes** (shown once). They expire, and
   failed join attempts are rate-limited, so codes can't be guessed.
 - **Privacy:** fellow travellers see your display name, never your email address.
-- **Tested like an attacker would try:** 210 database tests (pgTAP) cover trip isolation,
+- **Tested like an attacker would try:** 268 database tests (pgTAP) cover trip isolation,
   owner-only actions, read-only archived trips and an immutable audit log. Before launch, the
   same attacks were also run against the real REST API with real logins.
 - **Hardened frontend:** a strict Content-Security-Policy (no `eval`, no inline scripts except
@@ -90,7 +92,7 @@ email address; there's no password)
 ### Built to be maintained
 - **TypeScript strict** throughout (including `noUncheckedIndexedAccess`). Database types are
   generated from the real schema.
-- **328 unit and component tests** (Vitest + Testing Library), **210 database tests** (pgTAP),
+- **365 unit and component tests** (Vitest + Testing Library), **268 database tests** (pgTAP),
   and end-to-end runs in a real browser with two users.
 - **Lazy-loaded routes** and split vendor chunks keep the first load small.
 - Accessible forms (real labels and ARIA), British English formatting (`14 Dec 2026`), and a
@@ -171,7 +173,7 @@ setup, security headers and a post-launch checklist.
 src/
   app/           App root, router, React Query client, theme provider
   routes/        One component per page
-  features/      Feature modules: auth, trips, invitations, expenses, balances, realtime, pwa
+  features/      Feature modules: auth, trips, invitations, expenses, balances, wishlist, realtime, pwa
   components/    Reusable UI building blocks and layouts
   lib/           Framework-free helpers: money maths, exchange rates, formatting, errors
 supabase/        Migrations, database tests, demo seed, email template

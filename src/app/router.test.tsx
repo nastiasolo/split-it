@@ -17,6 +17,8 @@ vi.mock('@/features/trips/api', async () => {
   }
 })
 
+vi.mock('@/features/wishlist/api', () => ({ fetchIdeas: vi.fn(async () => []) }))
+
 vi.mock('@/features/invitations/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/invitations/api')>()),
   fetchMyInvitations: vi.fn(async () => []),

@@ -9,13 +9,14 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { useEffect } from 'react'
 import { tripKeys } from '@/features/trips/hooks'
+import { ideaKeys } from '@/features/wishlist/hooks'
 import { isSupabaseConfigured } from '@/lib/env'
 import { getSupabase } from '@/lib/supabase'
 
 /** A burst of changes (an edit touches several rows) becomes one refetch. */
 export const REFRESH_DELAY_MS = 300
 
-type Table = 'trips' | 'trip_members' | 'expenses'
+type Table = 'trips' | 'trip_members' | 'expenses' | 'ideas'
 
 function subscribe(
   queryClient: QueryClient,
@@ -53,7 +54,7 @@ export function useTripRealtime(tripId: string) {
   const queryClient = useQueryClient()
   useEffect(() => {
     if (!tripId || !isSupabaseConfigured) return
-    return subscribe(
+    const stopTrip = subscribe(
       queryClient,
       `trip:${tripId}`,
       [
@@ -68,6 +69,17 @@ export function useTripRealtime(tripId: string) {
         void qc.invalidateQueries({ queryKey: ['invitations', 'trip', tripId] })
       },
     )
+    // Its own channel, so a wishlist change doesn't refetch expenses and balances (or the reverse).
+    const stopWishlist = subscribe(
+      queryClient,
+      `wishlist:${tripId}`,
+      [{ table: 'ideas', filter: `trip_id=eq.${tripId}` }],
+      (qc) => void qc.invalidateQueries({ queryKey: ideaKeys.list(tripId) }),
+    )
+    return () => {
+      stopTrip()
+      stopWishlist()
+    }
   }, [tripId, queryClient])
 }
 

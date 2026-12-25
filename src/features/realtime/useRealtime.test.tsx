@@ -51,6 +51,7 @@ describe('useTripRealtime', () => {
       ['expenses', 'trip_id=eq.t1'],
       ['trip_members', 'trip_id=eq.t1'],
       ['trips', 'id=eq.t1'],
+      ['ideas', 'trip_id=eq.t1'],
     ])
 
     act(() => {
@@ -68,7 +69,18 @@ describe('useTripRealtime', () => {
     ])
 
     unmount()
-    expect(removeChannel).toHaveBeenCalledWith(channel)
+    expect(removeChannel).toHaveBeenCalledTimes(2)
+  })
+
+  it('a wishlist change refreshes only the wishlist', () => {
+    const { invalidate, wrapper } = setup()
+    renderHook(() => useTripRealtime('t1'), { wrapper })
+    expect(channelFactory).toHaveBeenCalledWith('wishlist:t1')
+    act(() => {
+      handlers.find((h) => h.table === 'ideas')?.cb()
+      vi.advanceTimersByTime(REFRESH_DELAY_MS)
+    })
+    expect(invalidate.mock.calls.map((c) => c[0]?.queryKey)).toEqual([['ideas', 't1']])
   })
 
   it('refetches after a reconnect, but not on the first connection', () => {

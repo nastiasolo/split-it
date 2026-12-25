@@ -90,6 +90,20 @@ export interface Transfer {
   amountMinor: bigint
 }
 
+/** Something a person wants to see or do on a trip (see CONTEXT.md). */
+export interface Idea {
+  id: string
+  tripId: string
+  title: string
+  note: string | null
+  url: string | null
+  /** The author. May no longer be a member of the trip. */
+  createdBy: string
+  createdAt: string
+  /** When the group marked it done; null while it's still open. */
+  doneAt: string | null
+}
+
 export interface TripDetails {
   trip: Trip
   members: TripMember[]

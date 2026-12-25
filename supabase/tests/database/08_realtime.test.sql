@@ -6,8 +6,8 @@ select plan(2);
 select is(
   (select string_agg(tablename::text, ',' order by tablename::text) from pg_publication_tables
    where pubname = 'supabase_realtime' and schemaname = 'public'),
-  'expenses,trip_members,trips',
-  'Realtime publishes exactly trips, trip_members and expenses'
+  'expenses,ideas,trip_members,trips',
+  'Realtime publishes exactly trips, trip_members, expenses and ideas'
 );
 select ok(
   not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename in ('profiles', 'trip_invitations')),
